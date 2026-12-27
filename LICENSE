@@ -1,0 +1,20 @@
+Product Recall Check (Obsidian community plugin)
+Copyright (c) 2026 SignalData Lab. All rights reserved.
+
+This software is proprietary. No part of this software or its source code may be
+copied, modified, distributed, sublicensed or sold in any form without the prior
+written permission of SignalData Lab.
+
+A copy of the compiled plugin (main.js, manifest.json, styles.css) may be
+installed and used in Obsidian by a user of the plugin, under the terms shown
+on the product page, including the license key terms for the Pro features.
+
+This software is provided "as is", without warranty of any kind, express or
+implied, including but not limited to the warranties of merchantability, fitness
+for a particular purpose and noninfringement. In no event shall the authors be
+liable for any claim, damages or other liability arising from, out of or in
+connection with the software or the use or other dealings in the software.
+
+Recall data is provided by the U.S. Consumer Product Safety Commission and the
+U.S. Food and Drug Administration. This plugin is independent and is not
+affiliated with or endorsed by these agencies or by Obsidian.

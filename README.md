@@ -1,0 +1,61 @@
+# Product Recall Check
+
+Check the products in your notes against official U.S. recall lists — without sending your product names anywhere.
+
+Keep a stock list, a resale list or a supplier sheet in your Obsidian vault? This plugin downloads public recall lists from the U.S. Consumer Product Safety Commission (CPSC) and openFDA (food and drug recalls), matches them against the products you keep in your vault entirely on your device, and writes the answer into your note or shows it in a sidebar table. Your product names never leave your computer or phone; only the public recall lists are downloaded, and a slim copy of the lists (about 2.4 MB) is kept on your device so repeat checks within a few hours do not download them again.
+
+Checks cover recalls from the last 12 months. A "no match" result means no matching recall from the last 12 months was found in the CPSC and openFDA lists checked — it does not show that a product is safe, and older recalls are not covered. Always confirm with the official notice linked in the results.
+
+## Free
+
+- Check one product at a time from the command palette, by name, model or UPC. Select the text in a note, or type the product in a dialog.
+- See the recall number, the date, the reason and a link to the official record. Consumer product recalls also show the remedy, such as a refund. FDA records do not have one.
+- One-click **Insert callout** puts the result into your note as a Markdown callout.
+- A **Product Recall Check** sidebar view shows the result as a small table, with confirmed matches and possible matches shown separately.
+
+## Pro: $12, one payment
+
+> Note: Pro license checkout is launching soon; all Free features work now.
+
+- **Check product table in current note (Pro)**: check a whole product table in one go. The table needs a column called name, brand, model or UPC.
+- Get the answer below the table. The next check replaces it.
+- See what is new since the last check: new recalls are named in the note and marked `[NEW]` in the sidebar.
+- Repeat the check on a schedule while Obsidian is open (off by default; you turn it on in the settings and can turn it off again).
+
+Try the free check in your own vault before you buy.
+
+## What you should know first
+
+- **Payment:** the Pro features need a license key, sold through Polar for $12. The free check needs no payment.
+- **Account:** none. No API key either.
+- **Network use:** the plugin downloads the recall lists from `www.saferproducts.gov` (CPSC) and `api.fda.gov` (FDA) and compares them on your device. **Your product names, UPCs and notes are not sent anywhere.** With Pro, your license key is sent to `api.polar.sh` only when you press Verify, or when you turn on automatic re-checking. Nothing is downloaded when the plugin loads.
+- **Telemetry:** none.
+- **Source code:** Closed source (compiled bundle only; proprietary license). Source review inquiries can be opened via GitHub Issues.
+- **License:** proprietary, all rights reserved (SignalData Lab). See the LICENSE file.
+- **Cache:** a slim copy of the downloaded lists (about 2.4 MB) is kept on this device, outside your vault and not synced: for up to 6 hours on desktop and 24 hours on mobile. You can clear it in the settings.
+
+## How a check works
+
+- The plugin downloads the official CPSC and FDA recall lists for the last 365 days and matches each product on your device by name, brand, model or UPC.
+- Only the lists are downloaded; the search runs locally, so a product name never leaves your vault.
+- If a list cannot be read, the product is shown as **Not checked**, never as "no match".
+- Results only count recalls of the brand you named; recalls of other brands are left out and said so.
+
+## Limits
+
+- "No match" does not show that a product is safe. It means that no recall with these words was found in the period and lists named in the answer.
+- A match is by text. Compare brand, model, dates and lot codes with the official notice before you act.
+- Use short names. "Dresser" finds recalls that a full shop title misses.
+- Few consumer product recalls list a UPC (15 of 576 in the 12 months to December 2026), so search by name and brand too.
+- Not covered: vehicle recalls (NHTSA), meat, poultry and egg products. Recalls older than 12 months are not checked.
+- FDA lists are updated weekly. Do not use this plugin for emergency alerts or to track whether a recall has ended. It is not medical or legal advice.
+
+Data provided by the U.S. Food and Drug Administration (https://open.fda.gov) and the U.S. Consumer Product Safety Commission. This is an independent plugin. It is not affiliated with or endorsed by these agencies or by Obsidian.
+
+## License
+
+Product Recall Check is proprietary software of SignalData Lab. See the LICENSE file.
+
+## Help
+
+Open an issue at https://github.com/woozi3747-ctrl/product-recall-check/issues.

@@ -1,0 +1,210 @@
+/* Product Recall Check: styles for the result modal, the sidebar view and the settings tab.
+   Only Obsidian theme variables are used so light and dark themes both work. */
+
+.prc-result {
+  color: var(--text-normal);
+  background: var(--background-primary);
+}
+
+.prc-result-name,
+.prc-view-title {
+  margin: 0 0 6px;
+  color: var(--text-normal);
+  font-size: var(--font-ui-medium);
+  font-weight: 600;
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.prc-status {
+  display: inline-block;
+  margin: 0 0 6px;
+  padding: 2px 8px;
+  border-radius: var(--radius-s, 4px);
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-weight: 600;
+}
+
+.prc-status-match,
+.prc-status-possible_match {
+  background: var(--background-modifier-error, var(--background-secondary));
+  color: var(--text-error);
+}
+
+.prc-status-no_match {
+  background: var(--background-modifier-success, var(--background-secondary));
+  color: var(--text-success);
+}
+
+.prc-status-not_checked {
+  background: var(--background-modifier-border);
+  color: var(--text-normal);
+}
+
+.prc-meta,
+.prc-muted {
+  margin: 4px 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.4;
+}
+
+.prc-quiet {
+  margin: 6px 0;
+  color: var(--text-normal);
+}
+
+.prc-warnings {
+  margin: 6px 0 6px 18px;
+  padding: 0;
+  color: var(--text-warning, var(--text-muted));
+  font-size: var(--font-ui-small);
+}
+
+.prc-recalls {
+  margin: 8px 0 8px 18px;
+  padding: 0;
+}
+
+.prc-recall {
+  margin: 0 0 10px;
+  padding: 0;
+}
+
+.prc-recall-head {
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  font-weight: 600;
+}
+
+.prc-recall-title {
+  color: var(--text-normal);
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+.prc-recall-detail {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+.prc-recall-number {
+  color: var(--text-normal);
+  font-weight: 600;
+}
+
+a.prc-link {
+  color: var(--link-color, var(--text-accent));
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+a.prc-link:hover {
+  color: var(--link-color-hover, var(--text-accent-hover));
+}
+
+.prc-disclaimer {
+  margin: 10px 0 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.4;
+}
+
+.prc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+
+.prc-actions button {
+  cursor: pointer;
+}
+
+.prc-input {
+  width: 100%;
+  margin: 8px 0;
+  padding: 6px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s, 4px);
+  background: var(--background-primary);
+  color: var(--text-normal);
+  font-size: var(--font-ui-medium);
+}
+
+.prc-input:focus {
+  border-color: var(--interactive-accent);
+  outline: none;
+}
+
+.prc-table {
+  width: 100%;
+  margin: 8px 0;
+  border-collapse: collapse;
+  font-size: var(--font-ui-small);
+}
+
+.prc-table th,
+.prc-table td {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--background-modifier-border);
+  text-align: left;
+  vertical-align: top;
+  word-break: break-word;
+}
+
+.prc-table th {
+  color: var(--text-muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.prc-table td.prc-status {
+  display: table-cell;
+  border-radius: 0;
+  background: transparent;
+}
+
+.prc-table .prc-status-match,
+.prc-table .prc-status-possible_match {
+  color: var(--text-error);
+}
+
+.prc-table .prc-status-no_match {
+  color: var(--text-success);
+}
+
+.prc-new-badge {
+  margin-right: 4px;
+  padding: 0 4px;
+  border-radius: var(--radius-s, 4px);
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  font-size: var(--font-ui-smaller);
+  font-weight: 700;
+}
+
+.prc-settings-heading {
+  margin: 18px 0 4px;
+  color: var(--text-normal);
+  font-size: var(--font-ui-medium);
+  font-weight: 600;
+}
+
+.prc-settings-info {
+  margin-top: 18px;
+  padding-top: 10px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.prc-settings-info p {
+  margin: 6px 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.45;
+}
