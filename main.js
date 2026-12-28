@@ -664,15 +664,22 @@ var FORMS = [
   ["sa", "sa"]
 ];
 var TAILS = { the: null, usa: "us", us: "us", unitedstates: "us", unitedstatesofamerica: "us", canada: "ca", mexico: "mx", puertorico: "pr", china: "cn", prchina: "cn", hongkong: "hk", taiwan: "tw", japan: "jp", korea: "kr", southkorea: "kr", india: "in", vietnam: "vn", thailand: "th", uk: "gb", unitedkingdom: "gb", ireland: "ie", germany: "de", france: "fr", italy: "it", spain: "es", netherlands: "nl", switzerland: "ch", israel: "il", australia: "au" };
+var GLUED_FORMS = [["coltd", "ltd", "co"], ["pvtltd", "ltd", "pvt"]];
+var ALL_FORMS = [...GLUED_FORMS, ...FORMS];
 var TAIL_WORDS = 4;
 var MIN2 = 2;
 var list2 = (v) => Array.isArray(v) ? v : v ? [v] : [];
+var GLUED = /\p{Ll}(LLC|LTD|INC|CORP)$/u;
+var apartWords = (words2) => words2.flatMap((w) => {
+  const n = GLUED.exec(w.text)?.[1].length;
+  return n ? [{ text: w.text.slice(0, -n), key: w.key.slice(0, -n), at: w.at, end: w.end - n }, { text: w.text.slice(-n), key: w.key.slice(-n), at: w.end - n, end: w.end }] : [w];
+});
 var joined2 = (words2) => words2.map((w) => w.key).join("");
-function takeForms(words2) {
+function takeForms(words2, known) {
   const forms = [];
   for (let again = true; again; ) {
     again = false;
-    for (const [form, short] of FORMS) {
+    for (const [form, ...short] of known) {
       let n = 0;
       let key = "";
       while (n < 5 && n < words2.length - 1 && key.length < form.length) {
@@ -681,41 +688,59 @@ function takeForms(words2) {
       }
       if (key !== form) continue;
       words2.length -= n;
-      forms.push(short);
+      forms.push(...short);
       again = true;
       break;
     }
   }
   return forms;
 }
-function company(name) {
-  const source = String(name ?? "");
-  const words2 = nameParts(source);
+function read(words2, known) {
   let tail = null;
   let forms = [];
   for (let n = 1; n <= TAIL_WORDS && n < words2.length - 1 && !tail; n += 1) {
     const end = joined2(words2.slice(-n));
     if (!Object.hasOwn(TAILS, end)) continue;
     const before = words2.slice(0, -n);
-    forms = takeForms(before);
+    forms = takeForms(before, known);
     if (!forms.length) continue;
     const old = [...words2];
-    takeForms(old);
+    takeForms(old, known);
     tail = { whole: joined2(old), ...TAILS[end] ? { place: TAILS[end] } : {} };
     words2.length = before.length;
   }
-  if (!tail) forms = takeForms(words2);
-  const key = joined2(words2);
+  if (!tail) forms = takeForms(words2, known);
+  return { key: joined2(words2), forms, tail };
+}
+function company(name) {
+  const source = String(name ?? "");
+  const given = nameParts(source);
+  const words2 = apartWords(given);
+  const glued = words2.length > given.length || words2.some((w) => GLUED_FORMS.some(([form]) => w.key === form));
+  const { key, forms, tail } = read(words2, ALL_FORMS);
   if (key.length < MIN2 || !/\p{L}/u.test(key) || key === "the") return null;
-  return { key, forms, text: source.slice(words2[0].at, words2.at(-1).end), ...tail };
+  return { key, forms, text: source.slice(words2[0].at, words2.at(-1).end), ...tail, ...glued ? { v7: read(given, FORMS).key } : {} };
 }
 var agree = (a, b) => (a.forms.every((f) => b.forms.includes(f)) || b.forms.every((f) => a.forms.includes(f))) && (!a.place || !b.place || a.place === b.place);
-var split = (name) => companyName(name).split(/\s*\b(?:dba|d\/b\/a|doing business as)\b:?\s*/i).map((n) => n.replace(/^[\s,(]+|[\s,(]+$/g, "")).filter(Boolean);
-var companyOf = (brand) => company(split(brand)[0]);
+var parts = (name, by) => name.split(by).map((n) => n.replace(/^[\s,(]+|[\s,(]+$/g, "")).filter(Boolean);
+var DBA = /\s*\b(?:dba|d\/b\/a|doing business as)\b:?\s*/i;
+var DOTTED = /\s*\bd\.\s?b\.\s?a\b\.?:?\s*/i;
+var split = (name) => parts(companyName(name), DBA).flatMap((n) => {
+  const names = parts(n, DOTTED);
+  return names[0] === n ? [[n]] : names.map((x) => [x, { v7: read(nameParts(n), FORMS).key }]);
+});
+var companyIn = ([name, more]) => {
+  const c = company(name);
+  return c && { ...c, ...more };
+};
+var companyOf = (brand) => {
+  const [first] = split(brand);
+  return first ? companyIn(first) : null;
+};
 function namesIn(source, r) {
   if (source === "consumer") {
     const before = foreignTitle(r) ? null : /^(.*?)\s+(?:Recalls?|Expands|Reannounces)\b/i.exec(String(r.Title ?? "").trim())?.[1];
-    return [...before ? [["title", before]] : [], ...[["Manufacturers", "manufacturers"], ["Importers", "importers"], ["Distributors", "distributors"]].flatMap(([k, field]) => (r[k] ?? []).flatMap((m) => split(m.Name).map((n) => [field, n])))];
+    return [...before ? [["title", [before]]] : [], ...[["Manufacturers", "manufacturers"], ["Importers", "importers"], ["Distributors", "distributors"]].flatMap(([k, field]) => (r[k] ?? []).flatMap((m) => split(m.Name).map((n) => [field, n])))];
   }
   return [...split(r.recalling_firm).map((n) => ["firm", n]), ...["brand_name", "manufacturer_name"].flatMap((k) => list2(r.openfda?.[k]).flatMap((v) => split(v).map((n) => [`openfda.${k}`, n])))];
 }
@@ -734,9 +759,9 @@ function companyIndex(source, raws, brands) {
   };
   const most = Math.max(...keys.values());
   raws.forEach((r, n) => {
-    for (const [field, text2] of namesIn(source, r)) {
-      const c = company(text2);
-      if (c && keys.has(c.key)) put2(c.key, n, { ...c, field, text: text2 });
+    for (const [field, name] of namesIn(source, r)) {
+      const c = companyIn(name);
+      if (c && keys.has(c.key)) put2(c.key, n, { ...c, field, text: name[0] });
     }
     if (source === "consumer") return;
     const text = String(r.product_description ?? "");
@@ -766,10 +791,14 @@ function companyFirst(name) {
   }
   return null;
 }
+var v7Of = (c) => c.v7 ?? c.key;
 function sameCompany(index, brand, n) {
   const hits = (brand && index.get(brand.key)?.get(n)) ?? [];
   const hit = hits.find((h) => agree(brand, h)) ?? hits[0];
-  return hit ? { field: hit.field, text: hit.text, sure: agree(brand, hit), ...hits.some((h) => h.whole === brand.whole) ? {} : { rule: 7 } } : null;
+  if (!hit) return null;
+  const in7 = hits.filter((h) => v7Of(h) === v7Of(brand));
+  const rule = !in7.length ? 8 : in7.some((h) => h.whole === brand.whole) ? null : 7;
+  return { field: hit.field, text: hit.text, sure: agree(brand, hit), ...rule ? { rule } : {} };
 }
 var MOST_WORDS = 6;
 var MOST_FIRST = 4;
@@ -1381,8 +1410,8 @@ async function check(job, options = {}) {
       const c = sameCompany(firms2, p.company, n);
       return c && { ...c, company: true };
     };
-    const about = (given, w, byRest = false, rule = false) => ({ ...w && !w.sure ? { otherForm: { given, recall: w.text } } : {}, ...w?.company || byRest ? { byCompany: true } : {}, ...w?.rule || rule ? { rule: 7 } : {} });
-    const aboutRow = (p, w, byRest) => about(p.brand, w, byRest, Boolean(byRest && p.company.whole));
+    const about = (given, w, byRest = false, rule = 0) => ({ ...w && !w.sure ? { otherForm: { given, recall: w.text } } : {}, ...w?.company || byRest ? { byCompany: true } : {}, ...w?.rule || rule ? { rule: Math.max(w?.rule ?? 0, rule) } : {} });
+    const aboutRow = (p, w, byRest) => about(p.brand, w, byRest, !byRest ? 0 : p.company.v7 ? 8 : p.company.whole ? 7 : 0);
     const seen = /* @__PURE__ */ new Set();
     const withBrand = /* @__PURE__ */ new Set();
     for (const [n, some] of candidates(texts, compiled)) {
@@ -1459,7 +1488,7 @@ async function check(job, options = {}) {
         seen.add(pair2);
         const { recall } = toRecord(source, raws[n], []);
         const at = rest ? { matchedText: rest.text, foundIn: rest.field, context: `${w.text} ... ${rest.text}`, writtenAs: [], apart: { given: p.name, first: w.text, rest: rest.text } } : { matchedText: w.text, foundIn: w.field, context: w.text, writtenAs: note(one.first, w) };
-        found.get(p).push({ level: POSSIBLE, recall: { match: "possible_match", ...recall, matchedOn: [alone ? "brand" : "name"], brandFound: alone ? true : null, byAddedName: false, ...at, ...about(one.first, w, false, !alone) } });
+        found.get(p).push({ level: POSSIBLE, recall: { match: "possible_match", ...recall, matchedOn: [alone ? "brand" : "name"], brandFound: alone ? true : null, byAddedName: false, ...at, ...about(one.first, w, false, alone ? 0 : one.company.v7 ? 8 : 7) } });
       }
     }
   });
@@ -1670,7 +1699,7 @@ function compare(results, before) {
     }
     const hits = r.recalls.filter((x) => x.match !== "other_brand");
     const cutOff = r.recallsFound > r.recalls.length;
-    state[k] = { ids: hits.map(idOf), newest: hits.map((x) => x.date ?? "").sort().at(-1) ?? "", ...cutOff ? {} : { all: true }, names: true, writings: true, apart: true, rules: 7 };
+    state[k] = { ids: hits.map(idOf), newest: hits.map((x) => x.date ?? "").sort().at(-1) ?? "", ...cutOff ? {} : { all: true }, names: true, writings: true, apart: true, rules: 8 };
     if (!old) continue;
     const ids = new Set(old.ids);
     const known = { has: (id2, x) => ids.has(id2) || !x.recallNumber && ids.has(`${x.source} N/A`) && (x.date ?? "") <= old.newest };
@@ -2036,8 +2065,8 @@ function renderResultTo(container, result) {
     card.appendChild(ul);
   }
   if (status === "match" || status === "possible_match") {
-    const parts = recallCount(r);
-    let line = `${STATUS_LABEL[status]}: ${parts} recall(s) found.`;
+    const parts2 = recallCount(r);
+    let line = `${STATUS_LABEL[status]}: ${parts2} recall(s) found.`;
     if (otherBrandExcluded(r)) line += " Recalls of other brands are not counted.";
     card.appendChild(make(doc, "p", "prc-count", line));
   } else if (status === "no_match") {
