@@ -41,6 +41,7 @@ Try the free check in your own vault before you buy.
 - The search is by text across the product name and description, brand, manufacturer, importer, distributor and FDA drug label names. A product found only in an importer, distributor or drug label name is shown as a **possible match**, not a confirmed match. If the brand you named is the brand or maker on a drug label, or in an importer or distributor name, it counts as a match.
 - If a list cannot be read, the product is shown as **Not checked**, never as "no match".
 - Results only count recalls of the brand you named; recalls of other brands are left out and said so.
+- When a recall writes a name another way ("bedrails" / "Bed Rails") or has the brand and the product written apart ("J. Crew" and "Sweaters"), the result shows a note saying so: in the result window, the sidebar, the inserted callout and below the table in the note.
 
 ## Limits
 
@@ -48,6 +49,9 @@ Try the free check in your own vault before you buy.
 - A match is by text. Compare brand, model, dates and lot codes with the official notice before you act.
 - The lists are in English, so enter the English product name. A name in another alphabet is shown as "Not checked".
 - Use short names. "Dresser" finds recalls that a full shop title misses.
+- Brand and product may stand in one box: "J. Crew sweater" also finds a recall that says "J. Crew" and "Sweaters" apart from each other. This is always a **possible match**, never a confirmed match, and the result says so. Put the brand first ("brand first"): "J. Crew sweater" works, but a name with other words in it, such as a color or a size, can still be missed.
+- Dots, spaces and hyphens may differ: "bedrails" also finds "Bed Rails", and "JCrew" also finds "J. Crew". The result then shows how the recall writes the name. Typing errors are not corrected.
+- Known gap: the other order does not work yet. With the product first and the brand last ("sweater JCrew"), the check answers "No match" even when a recall exists.
 - Few consumer product recalls list a UPC (15 of 576 in the 12 months to December 2026), so search by name and brand too.
 - Not covered: vehicle recalls (NHTSA), meat, poultry and egg products. Recalls older than 12 months are not checked.
 - FDA lists are updated weekly. Do not use this plugin for emergency alerts or to track whether a recall has ended. It is not medical or legal advice.

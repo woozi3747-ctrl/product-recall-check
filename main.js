@@ -142,8 +142,8 @@ function codeDigits(keyword) {
   if (!/^[\d\s\-\u2010-\u2015]+$/.test(bare)) return null;
   const digits = bare.replace(/\D/g, "");
   if (digits.length < 8 || digits.length > 14) return null;
-  const core = digits.replace(/^0+/, "");
-  return core.length >= 6 ? core : null;
+  const core2 = digits.replace(/^0+/, "");
+  return core2.length >= 6 ? core2 : null;
 }
 function compoundRe(words2, last) {
   if (![...words2, last].every((w) => /^\p{L}{3,}$/u.test(w))) return null;
@@ -155,20 +155,20 @@ function isDifferentThing(folded, found) {
   const singular = (w) => w.replace(/'s$/, "").replace(/s$/, "");
   return NOT_THE_SAME.has(`${singular(folded)}:${singular(found)}`);
 }
-function shortUpcRe(core) {
-  if (core.length > 12 || core.length < 9) return null;
-  const d = core.padStart(12, "0");
+function shortUpcRe(core2) {
+  if (core2.length > 12 || core2.length < 9) return null;
+  const d = core2.padStart(12, "0");
   const sum = [...d].reduce((t, c, i) => t + Number(c) * (i % 2 === 0 ? 3 : 1), 0);
   if (sum % 10 !== 0) return null;
   const forms = [d.slice(0, 11), d.slice(1), d.slice(1, 11)].map((f) => [...f].join(`${SEP}{0,2}`));
   return new RegExp(`(?<!\\p{N})(?<!(?<!\\p{N})\\p{N}${SEP})(?:${forms.join("|")})(?!\\p{N})(?!${SEP}\\p{N}(?!\\p{N}))`, "gu");
 }
 function compileKeywords(keywords, matchMode = "word") {
-  const list4 = (Array.isArray(keywords) ? keywords : []).filter((k) => typeof k === "string" || typeof k === "number").map((k) => String(k).trim()).filter(Boolean);
+  const list5 = (Array.isArray(keywords) ? keywords : []).filter((k) => typeof k === "string" || typeof k === "number").map((k) => String(k).trim()).filter(Boolean);
   const loose = matchMode !== "exact";
   const seen = /* @__PURE__ */ new Set();
   const out = [];
-  for (const keyword of list4) {
+  for (const keyword of list5) {
     const folded = fold(keyword).out;
     if (seen.has(folded)) continue;
     seen.add(folded);
@@ -176,10 +176,10 @@ function compileKeywords(keywords, matchMode = "word") {
       out.push({ keyword, type: "text", level: "possible", re: new RegExp(escapeRe(folded), "u") });
       continue;
     }
-    const core = codeDigits(folded);
-    if (core) {
-      const body = [...core].join(`${SEP}{0,2}`);
-      out.push({ keyword, type: "code", re: new RegExp(`(?<!\\p{N})(?:0${SEP}{0,2})*${body}(?!\\p{N})`, "u"), also: loose ? shortUpcRe(core) : null, alsoType: "short-code" });
+    const core2 = codeDigits(folded);
+    if (core2) {
+      const body = [...core2].join(`${SEP}{0,2}`);
+      out.push({ keyword, type: "code", re: new RegExp(`(?<!\\p{N})(?:0${SEP}{0,2})*${body}(?!\\p{N})`, "u"), also: loose ? shortUpcRe(core2) : null, alsoType: "short-code" });
       continue;
     }
     const words2 = folded.split(/[\s\-\u2010-\u2015]+/).filter(Boolean);
@@ -325,7 +325,7 @@ function softenTitle(found) {
   return { ...found, matchReasons, matchLevel: levelOf(matchReasons) };
 }
 function normalize(r, compiled, { soften = false } = {}) {
-  const products = (r.Products || []).map((p) => ({
+  const products2 = (r.Products || []).map((p) => ({
     name: p.Name || null,
     description: p.Description || null,
     model: p.Model || null,
@@ -341,7 +341,7 @@ function normalize(r, compiled, { soften = false } = {}) {
   const wrongTitle = foreignTitle(r);
   const fields = [
     ["title", r.Title],
-    ...products.flatMap((p) => [
+    ...products2.flatMap((p) => [
       ["products.name", p.name],
       ["products.model", p.model],
       ["products.type", p.type],
@@ -368,7 +368,7 @@ function normalize(r, compiled, { soften = false } = {}) {
     url: link(r.URL) ?? r.URL,
     description: r.Description,
     consumerContact: r.ConsumerContact || null,
-    products,
+    products: products2,
     upcs,
     hazards,
     remedies,
@@ -560,6 +560,165 @@ function normalize2(r, category, compiled, { names = false } = {}) {
     matchReasons
   };
 }
+var WORD = /\d+(?:[.,]\d+)+[\p{L}\p{N}\p{M}]*|[\p{L}\p{N}\p{M}]+(?:['\u2018\u2019\u02BC][\p{L}\p{N}\p{M}]+)*|[&+]/gu;
+var JOIN = /^[\s.\-\u2010-\u2015]{0,3}$/;
+var MIN = 3;
+var MOST_PARTS = 6;
+var SENTENCES = /* @__PURE__ */ new Set(["title", "products.name", "productDescription"]);
+var FEW = 40;
+var FRONT = new Set(FIRST);
+var pair = (a, b) => FRONT.has(a.key) && /^\p{L}{3,}$/u.test(b.text) && /^\p{L}+$/u.test(a.text);
+var squash = (s) => (/[^\x00-\x7F]/.test(s) ? plain(s) : s.toLowerCase()).replace(/[&+]/g, "and").replace(/[^\p{L}\p{N}]+/gu, "");
+var marked = (w) => /[\p{Lu}\p{N}]/u.test(w) || ["&", "+", "and"].includes(w);
+var plain = (s) => s.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
+var part = (w) => w === "&" || w === "+" ? "and" : plain(w).replace(/['\u2018\u2019\u02BC]/g, "");
+var nameParts = (text) => [...String(text ?? "").matchAll(WORD)].map((m) => ({ text: m[0], key: part(m[0]), at: m.index, end: m.index + m[0].length }));
+function brandKey(brand) {
+  const key = nameParts(brand).map((w) => w.key).join("");
+  return key.length >= MIN && /\p{L}/u.test(key) ? key : null;
+}
+var initials = (text) => {
+  const w = nameParts(text);
+  return w.length > 1 && w.every((x) => x.key.length === 1);
+};
+var small = (text) => /\p{Ll}/u.test(text);
+var sameWriting = (brand, text) => initials(brand) === initials(text) || !small(initials(brand) ? text : brand);
+var wantedKeys = (keys) => {
+  const all = new Set(keys);
+  let longest = 0;
+  for (const k of all) longest = Math.max(longest, k.length);
+  return { all, longest, few: all.size <= FEW ? [...all].map(squash) : null };
+};
+function writtenBrands(fields, { all, longest, few }) {
+  const found = /* @__PURE__ */ new Map();
+  if (!all.size) return found;
+  for (const [field, value] of fields) {
+    const source = String(value ?? "");
+    if (few) {
+      const row = squash(source);
+      if (!few.some((k) => row.includes(k))) continue;
+    }
+    const words2 = nameParts(source);
+    for (let i = 0; i < words2.length; i += 1) {
+      let key = "";
+      for (let n = 0; n < MOST_PARTS && i + n < words2.length; n += 1) {
+        const w = words2[i + n];
+        if (n && !JOIN.test(source.slice(words2[i + n - 1].end, w.at))) break;
+        if (n && SENTENCES.has(field) && !(marked(w.text) && marked(words2[i].text)) && !(n === 1 && pair(words2[i], w))) break;
+        key += w.key;
+        if (key === "sade" && n === 2) break;
+        if (key.length > longest + 1) break;
+        if (["&", "+"].includes(w.text) || ["&", "+"].includes(words2[i].text)) continue;
+        if (n && (/^a$/i.test(words2[i].text) && /^\s/.test(source.slice(words2[i].end)))) break;
+        if (n && w.key.length === 1 && !words2.slice(i, i + n).every((x) => x.key.length === 1)) continue;
+        const owner = /['\u2018\u2019\u02BC]s$/i.test(w.text) ? key.slice(0, -1) : null;
+        for (const k of [key, owner]) {
+          if (!k || !all.has(k)) continue;
+          const text = source.slice(words2[i].at, k === owner ? w.end - 2 : w.end);
+          if (!found.has(k)) found.set(k, []);
+          if (!found.get(k).some((x) => x.text === text)) found.get(k).push({ field, text });
+        }
+      }
+    }
+  }
+  return found;
+}
+var MOST_WORDS = 6;
+var MOST_FIRST = 4;
+var HEAD = 160;
+var REST = /\b(?:ingredients?|contains?|packaged|packed|net|upc|keep|distributed|manufactured|mfg|made)\b/i;
+var JOIN2 = /^[\s.\-\u2010-\u2015&+]{0,3}$/;
+var LEGAL = /[\s,]+(?:inc|incorporated|llc|l\.l\.c|ltd|limited|co|corp|corporation|company|group|holdings?|international|industries|usa|u\.s\.a|us|u\.s|\(usa\)|\(u\.s\.\)|lp|gmbh|products|brands|stores?)\.?$/i;
+var modelLike = (s) => /\d/.test(s) && !/\s/.test(s) && s.replace(/[^\p{L}\p{N}]/gu, "").length >= 4;
+var list2 = (v) => Array.isArray(v) ? v : v ? [v] : [];
+var core = (name) => {
+  let s = String(name ?? "").trim();
+  for (let was = ""; s !== was; ) {
+    was = s;
+    s = s.replace(LEGAL, "").replace(/[\s,]+$/, "");
+  }
+  return s;
+};
+var firms = (names) => names.flatMap((n) => companyName(n).split(/\s*\b(?:dba|d\/b\/a)\b:?\s*/i)).map(core).filter(Boolean);
+var head = (text) => {
+  const s = String(text ?? "").slice(0, HEAD);
+  const m = REST.exec(s);
+  return m && m.index > 0 ? s.slice(0, m.index) : s;
+};
+function starts(source, r) {
+  if (source === "consumer") {
+    const title = foreignTitle(r) ? "" : String(r.Title ?? "");
+    const after = /\bRecalls?\b(?:\s+(?:of|to\s+\w+|over|about|more|than|certain|some|one|two|\w*illion|[\d,.]+))*\s+/i.exec(title);
+    return [
+      ...[title, after ? title.slice(after.index + after[0].length) : "", ...(r.Products ?? []).map((p) => p.Name)].map((text2) => ({ text: text2 })),
+      ...firms(["Manufacturers", "Importers", "Distributors"].flatMap((k) => (r[k] ?? []).map((m) => m.Name))).map((text2) => ({ text: text2, firm: true }))
+    ];
+  }
+  const text = String(r.product_description ?? "");
+  const own = /\bbrand\s*(?:name)?\s*:\s*/i.exec(text);
+  return [
+    ...[text, own ? text.slice(own.index + own[0].length) : ""].map((t) => ({ text: t })),
+    ...list2(r.openfda?.brand_name).map((t) => ({ text: t })),
+    ...firms([r.recalling_firm, ...list2(r.openfda?.manufacturer_name)]).map((t) => ({ text: t, firm: true }))
+  ];
+}
+var products = (source, r) => source === "consumer" ? [...foreignTitle(r) ? [] : [["title", r.Title]], ...(r.Products ?? []).flatMap((p) => [["products.name", p.Name], ["products.type", p.Type]])] : [["productDescription", head(r.product_description)]];
+function smallWords(source, raws) {
+  const all = /* @__PURE__ */ new Set();
+  for (const r of raws) for (const w of String((source === "consumer" ? r.Description : r.reason_for_recall) ?? "").match(/(?<![\p{L}\p{N}])\p{Ll}{2,}(?![\p{L}\p{N}])/gu) ?? []) all.add(w);
+  return all;
+}
+function cuts(name, brand) {
+  const words2 = String(name ?? "").split(/\s+/).filter(Boolean);
+  if (words2.length < 2 || words2.length > MOST_WORDS) return [];
+  const out = [];
+  const only = brand ? nameParts(brand).map((w) => w.key).join("") : null;
+  for (let n = 1; n < words2.length && n <= MOST_FIRST; n += 1) {
+    const first = words2.slice(0, n).join(" ");
+    const rest = words2.slice(n).join(" ");
+    const key = nameParts(first).map((w) => w.key).join("");
+    if (key.length < 2 || !/\p{L}/u.test(key) || !(/\p{L}{3}/u.test(rest) || modelLike(rest)) || only !== null && key !== only || /^(?:and|the|for|with)$/i.test(rest)) continue;
+    out.push({ first, rest, key });
+  }
+  return out;
+}
+function firstWords(source, raws, keys) {
+  const found = /* @__PURE__ */ new Map();
+  if (!keys.size) return found;
+  let small2 = null;
+  raws.forEach((r, n) => {
+    for (const { text, firm } of starts(source, r)) {
+      const words2 = nameParts(String(text ?? "").slice(0, 120)).slice(0, MOST_FIRST + 2);
+      let key = "";
+      for (let i = 0; i < words2.length; i += 1) {
+        if (i && !JOIN2.test(text.slice(words2[i - 1].end, words2[i].at))) break;
+        key += words2[i].key;
+        const owner = /['\u2018\u2019\u02BC]s$/i.test(words2[i].text) ? key.slice(0, -1) : null;
+        for (const k of [key, owner]) {
+          if (!k || !keys.has(k)) continue;
+          const written = text.slice(words2[0].at, k === owner ? words2[i].end - 2 : words2[i].end);
+          if (k.length === 2 && /\p{Ll}/u.test(written)) continue;
+          if (firm && i < words2.length - 1) {
+            small2 ??= smallWords(source, raws);
+            if (words2.slice(0, i + 1).every((w) => small2.has(w.key))) continue;
+          }
+          if (!found.has(k)) found.set(k, /* @__PURE__ */ new Map());
+          if (!found.get(k).has(n)) found.get(k).set(n, written);
+        }
+      }
+    }
+  });
+  return found;
+}
+function namesRest(source, raw, compiled, wanted, rest) {
+  const fields = products(source, raw);
+  if (source === "consumer" && modelLike(rest)) fields.push(...(raw.Products ?? []).map((p) => ["products.model", p.Model]), ["description", raw.Description]);
+  const all = matchFields(compiled, fields).matchReasons.filter((r) => r.level === "exact" || /[\s-]/.test(rest));
+  const hit = all.find((r) => r.level === "exact") ?? all[0];
+  if (hit) return { field: hit.field, text: hit.matchedText, given: true };
+  for (const ways of writtenBrands(fields, wanted).values()) for (const w of ways) if (sameWriting(rest, w.text)) return { ...w, given: false };
+  return null;
+}
 var DASHES = "\\-\\u2010-\\u2015";
 var SPLIT = new RegExp(`[\\s${DASHES}]+`);
 var SQUASH = new RegExp(`[\\s${DASHES}]+`, "g");
@@ -569,61 +728,61 @@ function wordIndex(postings) {
   const text = `
 ${words2.join("\n")}
 `;
-  const starts = [];
+  const starts2 = [];
   let at = 1;
   for (const w of words2) {
-    starts.push(at);
+    starts2.push(at);
     at += w.length + 1;
   }
   const wordAt = (pos) => {
     let lo = 0;
-    let hi = starts.length - 1;
+    let hi = starts2.length - 1;
     while (lo < hi) {
       const mid = lo + hi + 1 >> 1;
-      if (starts[mid] <= pos) lo = mid;
+      if (starts2[mid] <= pos) lo = mid;
       else hi = mid - 1;
     }
     return lo;
   };
   const cache = /* @__PURE__ */ new Map();
-  return (part) => {
-    let found = cache.get(part);
+  return (part2) => {
+    let found = cache.get(part2);
     if (!found) {
       found = /* @__PURE__ */ new Set();
-      for (let pos = text.indexOf(part); pos >= 0; ) {
+      for (let pos = text.indexOf(part2); pos >= 0; ) {
         const w = wordAt(pos);
         for (const i of postings.get(words2[w])) found.add(i);
-        pos = text.indexOf(part, starts[w] + words2[w].length);
+        pos = text.indexOf(part2, starts2[w] + words2[w].length);
       }
-      cache.set(part, found);
+      cache.set(part2, found);
     }
     return found;
   };
 }
 function codeKeys(keyword) {
-  const core = fold4(keyword).replace(/\D/g, "").replace(/^0+/, "");
-  const keys = [core.slice(0, 10)];
-  if (core.length >= 9 && core.length <= 12) keys.push(core.padStart(12, "0").slice(1, 11));
+  const core2 = fold4(keyword).replace(/\D/g, "").replace(/^0+/, "");
+  const keys = [core2.slice(0, 10)];
+  if (core2.length >= 9 && core2.length <= 12) keys.push(core2.padStart(12, "0").slice(1, 11));
   return new Set(keys);
 }
 function candidates(texts, compiled) {
   const byRecord = /* @__PURE__ */ new Map();
   const add = (i, c) => {
-    const list4 = byRecord.get(i);
-    if (list4) list4.push(c);
+    const list5 = byRecord.get(i);
+    if (list5) list5.push(c);
     else byRecord.set(i, [c]);
   };
   const codes = /* @__PURE__ */ new Map();
   for (const c of compiled) if (c.type === "code") for (const k of codeKeys(c.keyword)) codes.set(k, [...codes.get(k) ?? [], c]);
   const lengths = [...new Set([...codes.keys()].map((k) => k.length))];
   const lettered = /* @__PURE__ */ new Map();
-  const plain2 = /* @__PURE__ */ new Map();
+  const plain3 = /* @__PURE__ */ new Map();
   texts.forEach((text, i) => {
     for (const w of new Set(text.split(SPLIT))) {
       if (!w) continue;
-      const postings = /\p{L}/u.test(w) ? lettered : plain2;
-      const list4 = postings.get(w);
-      if (list4) list4.push(i);
+      const postings = /\p{L}/u.test(w) ? lettered : plain3;
+      const list5 = postings.get(w);
+      if (list5) list5.push(i);
       else postings.set(w, [i]);
     }
     if (!codes.size) return;
@@ -634,7 +793,7 @@ function candidates(texts, compiled) {
     for (const c of hit) add(i, c);
   });
   const inLettered = wordIndex(lettered);
-  const inPlain = wordIndex(plain2);
+  const inPlain = wordIndex(plain3);
   for (const c of compiled) {
     if (c.type === "code") continue;
     if (!c.hint) {
@@ -706,10 +865,10 @@ function parseTable(text) {
 function readTable(text) {
   const rows = parseTable(text);
   if (!rows.length) return [];
-  const head = rows[0].map(headerName);
+  const head2 = rows[0].map(headerName);
   const at = {};
   for (const [field, names] of Object.entries(COLUMNS)) {
-    const hit = names.map((n) => head.indexOf(n)).find((i) => i >= 0);
+    const hit = names.map((n) => head2.indexOf(n)).find((i) => i >= 0);
     if (hit !== void 0) at[field] = hit;
   }
   if (!["name", "model", "upc", "brand"].some((f) => f in at)) {
@@ -752,9 +911,9 @@ function readProduct(raw) {
   return { ...out, warnings };
 }
 var id = (p) => p.id;
-function readProducts({ products, productTable } = {}) {
-  if (products !== void 0 && products !== null && !Array.isArray(products)) throw new Error("products must be a list. Nothing was checked.");
-  const all = [...products ?? [], ...readTable(productTable)];
+function readProducts({ products: products2, productTable } = {}) {
+  if (products2 !== void 0 && products2 !== null && !Array.isArray(products2)) throw new Error("products must be a list. Nothing was checked.");
+  const all = [...products2 ?? [], ...readTable(productTable)];
   const seen = /* @__PURE__ */ new Set();
   const out = [];
   let duplicates = 0;
@@ -868,20 +1027,24 @@ var cpscText = (r) => [
   ...(r.Importers ?? []).map((m) => m.Name),
   ...(r.Distributors ?? []).map((m) => m.Name)
 ];
-var list2 = (v) => Array.isArray(v) ? v : v ? [v] : [];
+var list3 = (v) => Array.isArray(v) ? v : v ? [v] : [];
 var fdaText = (r) => [
   r.product_description,
   r.recalling_firm,
   r.reason_for_recall,
   r.code_info,
   r.more_code_info,
-  ...list2(r.openfda?.upc),
-  ...list2(r.openfda?.package_ndc),
-  ...list2(r.openfda?.product_ndc),
-  ...["brand_name", "generic_name", "substance_name", "manufacturer_name"].flatMap((k) => list2(r.openfda?.[k]))
+  ...list3(r.openfda?.upc),
+  ...list3(r.openfda?.package_ndc),
+  ...list3(r.openfda?.product_ndc),
+  ...["brand_name", "generic_name", "substance_name", "manufacturer_name"].flatMap((k) => list3(r.openfda?.[k]))
 ];
-var companies = (source, raw) => source === "consumer" ? ["Importers", "Distributors"].flatMap((k) => (raw[k] ?? []).map((m) => [k, companyName(m.Name)])) : ["brand_name", "manufacturer_name"].flatMap((k) => list2(raw.openfda?.[k]).map((v) => [k, v]));
+var companies = (source, raw) => source === "consumer" ? [["Importers", "importers"], ["Distributors", "distributors"]].flatMap(([k, field]) => (raw[k] ?? []).map((m) => [field, companyName(m.Name)])) : ["brand_name", "manufacturer_name"].flatMap((k) => list3(raw.openfda?.[k]).map((v) => [`openfda.${k}`, v]));
 var brandsOf = (source, raw, compiled) => new Set(matchFields(compiled, companies(source, raw)).matchReasons.filter((r) => r.level === "exact").map((r) => r.keyword));
+var nameFields = (source, raw) => [
+  ...source === "consumer" ? [...foreignTitle(raw) ? [] : [["title", raw.Title]], ...(raw.Products ?? []).map((p) => ["products.name", p.Name]), ...(raw.Manufacturers ?? []).map((m) => ["manufacturers", companyName(m.Name)])] : [["productDescription", raw.product_description], ["recallingFirm", raw.recalling_firm]],
+  ...companies(source, raw)
+];
 var ADDED_FIELDS = /^(?:importers|distributors|openfda\.(?:brand|generic|substance|manufacturer)_name)$/;
 function toRecord(source, raw, compiled) {
   if (source === "consumer") {
@@ -903,8 +1066,8 @@ function rate(kind, term, reason, hasBrand, brandFound) {
   if (kind === "upc") return exact ? STRONG : POSSIBLE;
   if (kind === "brand") return POSSIBLE;
   let level = exact ? STRONG : POSSIBLE;
-  const modelLike = kind === "model" || !term.includes(" ") && looksLikeModel(term);
-  if (modelLike) {
+  const modelLike2 = kind === "model" || !term.includes(" ") && looksLikeModel(term);
+  if (modelLike2) {
     if (!looksLikeModel(term) || LOT_FIELDS.has(reason.field)) level = POSSIBLE;
     if (hasBrand && !brandFound) level = POSSIBLE;
   } else {
@@ -924,17 +1087,33 @@ var readMax = (v) => {
   return v;
 };
 function readInput(input = {}) {
-  const { products, duplicates } = readProducts(input);
+  const { products: products2, duplicates } = readProducts(input);
   const daysBack = readDays(input.daysBack);
   const max = readMax(input.maxRecallsPerProduct);
   const asked = input.sources?.length ? [...new Set(input.sources)] : ["consumer", "food", "drug"];
   const wrong = asked.filter((s) => !(s in SOURCES));
   if (wrong.length) throw new Error(`Unknown source: ${wrong.join(", ")}. Use consumer, food, drug or device. Nothing was checked.`);
   const ignore = new Set((input.ignoreRecallNumbers ?? []).map((x) => String(x).trim().toLowerCase()).filter(Boolean));
-  return { products, duplicates, daysBack, max, sources: asked, ignore };
+  return { products: products2, duplicates, daysBack, max, sources: asked, ignore };
 }
+function writingsOf(recalls) {
+  const out = /* @__PURE__ */ new Map();
+  for (const { given, recall } of recalls.filter((x) => x.match !== "other_brand").flatMap((x) => x.writtenAs ?? [])) {
+    const all = out.get(given) ?? /* @__PURE__ */ new Map();
+    if (!all.has(recall.toLowerCase())) all.set(recall.toLowerCase(), recall);
+    out.set(given, all);
+  }
+  return [...out].map(([given, all]) => [given, [...all.values()]]);
+}
+function partsOf(recalls) {
+  const out = /* @__PURE__ */ new Map();
+  for (const { given, first, rest } of recalls.flatMap((x) => x.apart ?? [])) out.set(given, (out.get(given) ?? /* @__PURE__ */ new Map()).set(`${first}
+${rest}`.toLowerCase(), [first, rest]));
+  return [...out].map(([given, all]) => [given, [...all.values()]]);
+}
+var pluralKeys = (key) => !key ? [] : /[^s]s$/.test(key) && key.length > 4 ? [key, key.slice(0, -1)] : [key, `${key}s`];
 async function check(job, options = {}) {
-  const { products, daysBack, max, sources, ignore } = job;
+  const { products: products2, daysBack, max, sources, ignore } = job;
   const now = options.now ?? Date.now();
   const terms = /* @__PURE__ */ new Map();
   const term = (v) => {
@@ -943,7 +1122,7 @@ async function check(job, options = {}) {
     return terms.get(f);
   };
   const users = /* @__PURE__ */ new Map();
-  for (const p of products) {
+  for (const p of products2) {
     const kinds = [["upc", p.upc], ["model", p.model], ["name", p.name], ["brand", p.brand]].filter(([, v]) => v);
     for (const [kind, v] of kinds) {
       const t = term(v);
@@ -952,10 +1131,20 @@ async function check(job, options = {}) {
     }
   }
   const compiled = compileKeywords([...terms.values()]);
+  const brandKeys = new Map(products2.map((p) => [p, [brandKey(p.brand)].filter(Boolean)]));
+  const nameKeys = new Map(products2.map((p) => [p, pluralKeys(brandKey(p.name))]));
+  const wanted = wantedKeys([...brandKeys.values(), ...nameKeys.values()].flat());
+  const twoParts = new Map(products2.map((p) => [p, cuts(p.name, p.brand)]).filter(([, c]) => c.length));
+  const firstKeys = new Set([...twoParts.values()].flat().map((c) => c.key));
+  const restOf = /* @__PURE__ */ new Map();
+  const readyRest = (rest) => {
+    if (!restOf.has(rest)) restOf.set(rest, [compileKeywords([rest]), wantedKeys(pluralKeys(brandKey(rest)))]);
+    return restOf.get(rest);
+  };
   const settled = await Promise.allSettled(sources.map((s) => readSource(s, daysBack, { ...options, now })));
   const failed = settled.flatMap((s, i) => s.status === "rejected" ? [{ source: SOURCES[sources[i]], problem: s.reason.message }] : []);
   if (failed.length === sources.length) throw new Error(`No recall list could be read: ${failed.map((f) => `${f.source} (${f.problem})`).join("; ")}. Nothing was checked and no product was charged. Try again later.`);
-  const found = new Map(products.map((p) => [p, []]));
+  const found = new Map(products2.map((p) => [p, []]));
   const recordsRead = {};
   settled.forEach((s, i) => {
     if (s.status === "rejected") return;
@@ -963,6 +1152,15 @@ async function check(job, options = {}) {
     const raws = s.value.filter((r) => !ignore.has(String(r.RecallNumber ?? r.recall_number ?? "").toLowerCase()));
     recordsRead[SOURCES[source]] = s.value.length;
     const texts = raws.map((r) => fold4((source === "consumer" ? cpscText(r) : fdaText(r)).filter(Boolean).join("\n")));
+    const written = raws.map((r) => writtenBrands(nameFields(source, r), wanted));
+    const otherWriting = (keys, given, n) => keys.flatMap((k) => written[n].get(k) ?? []).find((w) => sameWriting(given, w.text)) ?? null;
+    const holders = /* @__PURE__ */ new Map();
+    written.forEach((m, n) => {
+      for (const k of m.keys()) holders.set(k, [...holders.get(k) ?? [], n]);
+    });
+    const note = (given, w) => w ? [{ given, recall: w.text }] : [];
+    const seen = /* @__PURE__ */ new Set();
+    const withBrand = /* @__PURE__ */ new Set();
     for (const [n, some] of candidates(texts, compiled)) {
       const { reasons, recall } = toRecord(source, raws[n], some);
       if (!reasons.length) continue;
@@ -976,27 +1174,63 @@ async function check(job, options = {}) {
       }
       for (const [p, all] of hits) {
         const inText = all.some(([kind, r]) => kind === "brand" && r.level === "exact");
-        const brandFound = inText || all.some(([kind, r]) => kind === "brand" && brands.has(r.keyword));
+        const asGiven = inText || all.some(([kind, r]) => kind === "brand" && brands.has(r.keyword));
+        if (asGiven) withBrand.add(`${n} ${p.position}`);
+        const other = p.brand && !asGiven ? otherWriting(brandKeys.get(p), p.brand, n) : null;
+        const brandFound = asGiven || Boolean(other);
         const own = all.filter(([kind]) => kind !== "brand" || !(p.name || p.model || p.upc));
         if (!own.length) continue;
         const rated = own.map(([kind, r]) => ({ kind, r, level: rate(kind, r.keyword, r, Boolean(p.brand), brandFound) })).sort((a, b) => b.level - a.level);
         const best = rated[0];
+        seen.add(`${n} ${p.position}`);
         found.get(p).push({
           level: best.level,
-          recall: { match: best.level === STRONG ? "match" : best.level === POSSIBLE ? "possible_match" : "other_brand", ...recall, matchedOn: [...new Set(rated.filter((x) => x.level === best.level).map((x) => x.kind))], matchedText: best.r.matchedText, foundIn: best.r.field, context: best.r.snippet, brandFound: p.brand ? brandFound : null, byAddedName: ADDED_FIELDS.test(best.r.field) || brandFound && !inText }
+          recall: { match: best.level === STRONG ? "match" : best.level === POSSIBLE ? "possible_match" : "other_brand", ...recall, matchedOn: [...new Set(rated.filter((x) => x.level === best.level).map((x) => x.kind))], matchedText: best.r.matchedText, foundIn: best.r.field, context: best.r.snippet, brandFound: p.brand ? brandFound : null, byAddedName: ADDED_FIELDS.test(best.r.field) || asGiven && !inText, writtenAs: note(p.brand, other) }
         });
+      }
+    }
+    for (const p of products2) {
+      const byName = Boolean(p.name);
+      if (!byName && (!p.brand || p.model || p.upc)) continue;
+      const [keys, given] = byName ? [nameKeys.get(p), p.name] : [brandKeys.get(p), p.brand];
+      for (const n of new Set(keys.flatMap((k) => holders.get(k) ?? []))) {
+        const pair2 = `${n} ${p.position}`;
+        const w = seen.has(pair2) ? null : otherWriting(keys, given, n);
+        if (!w) continue;
+        const brand = byName && p.brand && !withBrand.has(pair2) ? otherWriting(brandKeys.get(p), p.brand, n) : null;
+        const brandFound = !byName || withBrand.has(pair2) || Boolean(brand);
+        const level = p.brand && !brandFound ? OTHER_BRAND : POSSIBLE;
+        const { recall } = toRecord(source, raws[n], []);
+        found.get(p).push({ level, recall: { match: level === POSSIBLE ? "possible_match" : "other_brand", ...recall, matchedOn: [byName ? "name" : "brand"], matchedText: w.text, foundIn: w.field, context: w.text, brandFound: p.brand ? brandFound : null, byAddedName: false, writtenAs: [...note(given, w), ...note(p.brand, brand)] } });
+        seen.add(pair2);
+      }
+    }
+    const firsts = firstWords(source, raws, firstKeys);
+    for (const [p, some] of twoParts) {
+      for (const c of some) {
+        for (const [n, first] of firsts.get(c.key) ?? []) {
+          const pair2 = `${n} ${p.position}`;
+          if (seen.has(pair2) || !sameWriting(c.first, first)) continue;
+          const rest = namesRest(source, raws[n], ...readyRest(c.rest), c.rest);
+          if (!rest) continue;
+          seen.add(pair2);
+          const { recall } = toRecord(source, raws[n], []);
+          found.get(p).push({ level: POSSIBLE, recall: { match: "possible_match", ...recall, matchedOn: ["name"], matchedText: rest.text, foundIn: rest.field, context: `${first} ... ${rest.text}`, brandFound: p.brand ? true : null, byAddedName: false, writtenAs: [], apart: { given: p.name, first, rest: rest.text } } });
+        }
       }
     }
   });
   const from = iso(new Date(now - daysBack * 864e5).toISOString());
   const to = iso(new Date(now).toISOString());
-  const results = products.map((p) => {
-    const hits = found.get(p).sort((a, b) => b.level - a.level || String(b.recall.date).localeCompare(String(a.recall.date)));
+  const results = products2.map((p) => {
+    const hits = found.get(p).sort((a, b) => b.level - a.level || String(b.recall.date).localeCompare(String(a.recall.date)) || String(b.recall.recallNumber).localeCompare(String(a.recall.recallNumber)));
     const warnings = [...p.warnings];
     const nothingToSearch = p.empty || (p.longName || p.notEnglish) && !p.model && !p.upc;
     if (p.longName) warnings.push(`The name has more than 6 words. A recall has to contain them in this order, so it is rarely found. Use a short name such as "space heater".${nothingToSearch ? "" : " The other fields were checked."}`);
     if (p.notEnglish) warnings.push(`${NOT_ENGLISH}${nothingToSearch ? "" : " The other fields were checked."}`);
     if (p.empty) warnings.push("No usable name, model, UPC or brand is left in this row.");
+    warnings.push(...writingsOf(hits.map((h) => h.recall)).map(([given, all]) => `"${given}" is also written ${all.slice(0, 3).map((w) => `"${w}"`).join(", ")} in the recalls. It was taken as the same name.`));
+    warnings.push(...partsOf(hits.map((h) => h.recall)).map(([given, all]) => `Some recalls do not have "${given}" as one name. They say ${all.slice(0, 3).map(([a, b]) => `"${a}" and "${b}"`).join(", or ")} apart from each other.`));
     let status;
     if (hits.length) status = hits[0].recall.match;
     else status = failed.length || nothingToSearch ? "not_checked" : "no_match";
@@ -1059,7 +1293,7 @@ function splitRow(line) {
   if (cell.trim()) cells.push(cell.trim());
   return cells;
 }
-function plain(cell) {
+function plain2(cell) {
   return cell.replace(/!?\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/g, (_, page, alias) => alias || page.replace(/^.*\//, "").replace(/#.*$/, "")).replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/<br\s*\/?>/gi, " ").replace(/`([^`]*)`/g, "$1").replace(/(\*\*|__|~~|==)(.+?)\1/g, "$2").replace(/(^|\s)([*_])(\S(?:.*?\S)?)\2(?=\s|$)/g, "$1$3").replace(/\\([\\`*_{}[\]()#+\-.!|])/g, "$1").replace(/\s+/g, " ").trim();
 }
 function findTables(text) {
@@ -1089,13 +1323,13 @@ function findTables(text) {
       }
     }
     if (!lines[i].includes("|") || !DELIMITER.test(lines[i + 1] ?? "")) continue;
-    const header = splitRow(lines[i]).map(plain);
+    const header = splitRow(lines[i]).map(plain2);
     if (splitRow(lines[i + 1]).length !== header.length) continue;
     const start = i;
     const rows = [];
     i += 2;
     while (i < lines.length && lines[i].trim() && !FENCE.test(lines[i]) && lines[i].includes("|")) {
-      rows.push(splitRow(lines[i]).map(plain));
+      rows.push(splitRow(lines[i]).map(plain2));
       i += 1;
     }
     i -= 1;
@@ -1133,28 +1367,33 @@ function headline(r) {
   return !product.length || product.some((w) => title.has(w)) ? safe(r.title) : `${safe(r.title, 80)} (the record names this product: ${safe(r.product, 60)})`;
 }
 var NEW_SHOWN = 5;
-var named = (list4) => list4.map((c) => `${safe(c.product, 60)} (${c.recalls.slice(0, NEW_SHOWN).map(link2).join(", ")}${c.recalls.length > NEW_SHOWN ? ` and ${c.recalls.length - NEW_SHOWN} more` : ""})`).join("; ");
+var WRITINGS_SHOWN = 3;
+var named = (list5) => list5.map((c) => `${safe(c.product, 60)} (${c.recalls.slice(0, NEW_SHOWN).map(link2).join(", ")}${c.recalls.length > NEW_SHOWN ? ` and ${c.recalls.length - NEW_SHOWN} more` : ""})`).join("; ");
 function renderBlock(results, { checkedOn, changes = null, added = [] } = {}) {
-  const list4 = results.filter((r) => ["match", "possible_match"].includes(r.status));
+  const list5 = results.filter((r) => ["match", "possible_match"].includes(r.status));
   const others = results.filter((r) => r.status === "other_brand").length;
   const quiet = results.filter((r) => r.status === "no_match").length + others;
   const missed = results.filter((r) => r.status === "not_checked");
   const { searchedFrom, searchedTo, sourcesChecked = [] } = results[0] ?? {};
   const out = [OPEN, "", `**Recall check, ${checkedOn ?? searchedTo}**`, ""];
-  if (list4.length) {
+  if (list5.length) {
     out.push("| Product | Result | Recalls | Newest | Recall |", "| --- | --- | --- | --- | --- |");
-    for (const r of list4) {
+    for (const r of list5) {
       const top = r.recalls[0];
       const name = safe(r.name ?? r.model ?? r.upc ?? r.brand ?? r.id, 60);
       out.push(`| ${name} | ${LABEL[r.status]} | ${amount(r)} | ${top.date ?? ""} | ${link2(top)}: ${headline(top)} |`);
     }
     out.push("");
   }
-  if (list4.some((r) => r.recallsFound > r.matches + r.possibleMatches)) out.push("Recalls of other brands are not in these numbers.", "");
+  if (list5.some((r) => r.recallsFound > r.matches + r.possibleMatches)) out.push("Recalls of other brands are not in these numbers.", "");
+  const written = new Map(list5.flatMap((r) => writingsOf(r.recalls)).map(([given, all]) => [`${safe(given, 60)} (${all.slice(0, WRITINGS_SHOWN).map((x) => `"${safe(x, 60)}"`).join(", ")}${all.length > WRITINGS_SHOWN ? ` and ${all.length - WRITINGS_SHOWN} more` : ""})`, 1]));
+  if (written.size) out.push(`Also written another way in the recalls, and taken as the same name: ${[...written.keys()].join("; ")}.`, "");
+  const apart = new Map(list5.flatMap((r) => partsOf(r.recalls)).map(([given, all]) => [`${safe(given, 60)} (${all.slice(0, WRITINGS_SHOWN).map((x) => x.map((y) => `"${safe(y, 40)}"`).join(" and ")).join("; ")}${all.length > WRITINGS_SHOWN ? `; and ${all.length - WRITINGS_SHOWN} more` : ""})`, 1]));
+  if (apart.size) out.push(`Not one name in the recall, but both parts are there: ${[...apart.keys()].join("; ")}.`, "");
   if (quiet) out.push(`${quiet} ${quiet === 1 ? "product" : "products"}: no recall of this product found${others ? ` (${others} with recalls of other brands)` : ""}.`, "");
   if (missed.length) out.push(`**Not checked:** ${missed.map((r) => safe(r.name ?? r.model ?? r.upc ?? r.id ?? `row ${r.position}`, 60)).join(", ")}. This does not mean that there is no recall.${missed.some((r) => r.warnings?.some((w) => w.startsWith(NOT_ENGLISH))) ? " The U.S. lists are in English: use the English product name." : ""}`, "");
   if (changes) out.push(changes.length ? `New since the last check: ${named(changes)}.` : "Nothing new since the last check.", "");
-  if (added.length) out.push(`Also found now, because this version reads more of the recall lists: ${named(added)}.`, "");
+  if (added.length) out.push(`Also found now, because this version finds more than the last one: ${named(added)}.`, "");
   out.push(`Searched ${searchedFrom} to ${searchedTo} in: ${sourcesChecked.join(", ") || "no source"}. A match is by text: compare brand, model and dates with the notice. "No match" does not show that a product is safe. Not for emergency alerts.`, "", CLOSE);
   return out.join("\n");
 }
@@ -1185,18 +1424,18 @@ function compare(results, before) {
     }
     const hits = r.recalls.filter((x) => x.match !== "other_brand");
     const cutOff = r.recallsFound > r.recalls.length;
-    state[k] = { ids: hits.map(idOf), newest: hits.map((x) => x.date ?? "").sort().at(-1) ?? "", ...cutOff ? {} : { all: true }, names: true };
+    state[k] = { ids: hits.map(idOf), newest: hits.map((x) => x.date ?? "").sort().at(-1) ?? "", ...cutOff ? {} : { all: true }, names: true, writings: true, apart: true };
     if (!old) continue;
     const known = new Set(old.ids);
     const complete = old.all || !cutOff && old.ids.length < 50;
-    const missed = old.names ? [] : hits.filter((x) => x.byAddedName && !known.has(idOf(x)));
+    const missed = hits.filter((x) => (x.byAddedName && !old.names || (x.writtenAs?.length || x.apart) && !old.apart) && !known.has(idOf(x)));
     if (missed.length) added.push({ product: r.name ?? r.model ?? r.upc ?? r.brand, recalls: missed });
     const fresh = hits.filter((x) => !known.has(idOf(x)) && !missed.includes(x) && (complete || (x.date ?? "") > old.newest));
     if (fresh.length) changes.push({ product: r.name ?? r.model ?? r.upc ?? r.brand, recalls: fresh });
   }
   return { changes, added, state, first: !before };
 }
-var list3 = (v) => Array.isArray(v) ? v : v ? [v] : [];
+var list4 = (v) => Array.isArray(v) ? v : v ? [v] : [];
 var pick = (from, keys) => {
   const out = {};
   for (const k of keys) if (from?.[k] !== void 0 && from[k] !== null && from[k] !== "") out[k] = from[k];
@@ -1216,7 +1455,7 @@ var blank = (v) => v === void 0 || v === null || String(v).trim() === "";
 function slimCpsc(r) {
   if (blank(r?.RecallNumber)) return r;
   const out = pick(r, CPSC);
-  for (const [key, fields] of Object.entries(CPSC_LISTS)) put(out, key, list3(r[key]).map((x) => pick(x, fields)));
+  for (const [key, fields] of Object.entries(CPSC_LISTS)) put(out, key, list4(r[key]).map((x) => pick(x, fields)));
   return out;
 }
 function slimFda(r) {
@@ -1224,7 +1463,7 @@ function slimFda(r) {
   const out = pick(r, FDA);
   const label = {};
   for (const k of FDA_LABEL) {
-    const some = list3(r.openfda?.[k]);
+    const some = list4(r.openfda?.[k]);
     if (some.length) label[k] = some;
   }
   if (Object.keys(label).length) out.openfda = label;
@@ -1300,14 +1539,14 @@ function remember(fetchImpl, { minutes = 360, now = Date.now, storage = null } =
     const r = await fetchImpl(url, init);
     const text = await r.text();
     if (!r.ok) return answer(text, r.status);
-    let small = null;
+    let small2 = null;
     try {
-      small = slimBody(key, JSON.parse(text));
+      small2 = slimBody(key, JSON.parse(text));
     } catch {
     }
-    if (!small) return answer(text, r.status);
+    if (!small2) return answer(text, r.status);
     for (const [k, e] of kept) if (!usable(e)) kept.delete(k);
-    const slim = JSON.stringify(small);
+    const slim = JSON.stringify(small2);
     kept.set(key, { at: now(), text: slim });
     saveSoon();
     return answer(slim);
@@ -1457,8 +1696,8 @@ function buildCallout(result) {
     const count = recallCount(r) || String(r.recalls?.length ?? 0);
     lines.push(`> **${STATUS_LABEL[status]}**: ${count} recall(s) found.`);
     if (otherBrandExcluded(r)) lines.push("> Recalls of other brands are not counted.");
-    const list4 = Array.isArray(r.recalls) ? r.recalls.slice(0, 5) : [];
-    for (const rec of list4) {
+    const list5 = Array.isArray(r.recalls) ? r.recalls.slice(0, 5) : [];
+    for (const rec of list5) {
       const number = safe(rec?.recallNumber ?? "record", 40);
       const url = recallUrl(rec?.url);
       const ref = url ? `[${number}](${url})` : number;
@@ -1467,7 +1706,7 @@ function buildCallout(result) {
       if (rec?.remedy) line += `; Remedy: ${safe(rec.remedy, 80)}`;
       lines.push(line);
     }
-    const shown = list4.length;
+    const shown = list5.length;
     const total = Math.max(recallTotal(r), shown);
     if (total > shown && shown > 0) lines.push(`> - ...and ${safe(String(total - shown), 10)} more.`);
   } else if (status === "other_brand") {
@@ -1476,6 +1715,11 @@ function buildCallout(result) {
     lines.push(`> **Not checked**: ${r.sourcesNotChecked?.length ? "the recall list could not be read." : safe(r.warnings?.[0] ?? "there was nothing to search for.", 300)} This does not mean that there is no recall.`);
   } else {
     lines.push('> **No match**: no recall of this product found in the searched period. "No match" does not show that a product is safe.');
+  }
+  const warnings = Array.isArray(r.warnings) ? r.warnings.map((w) => String(w ?? "")).filter(Boolean) : [];
+  if (status !== "not_checked") {
+    for (const w of warnings.slice(0, 3)) lines.push(`> Note: ${safe(w, 300)}`);
+    if (warnings.length > 3) lines.push(`> Note: ...and ${safe(String(warnings.length - 3), 10)} more.`);
   }
   if (r.searchedFrom && r.searchedTo) {
     const lists = Array.isArray(r.sourcesChecked) && r.sourcesChecked.length ? safe(r.sourcesChecked.join(", "), 160) : "no source";
@@ -1561,10 +1805,10 @@ function renderResultTo(container, result) {
     const ol = make(doc, "ol", "prc-recalls");
     for (const rec of recalls.slice(0, 10)) {
       const li = make(doc, "li", "prc-recall");
-      const head = make(doc, "div", "prc-recall-head");
-      appendLinkOrText(head, rec?.url, String(rec?.recallNumber ?? "record"));
-      head.appendChild(doc.createTextNode(` (${String(rec?.date ?? "date unknown")})`));
-      li.appendChild(head);
+      const head2 = make(doc, "div", "prc-recall-head");
+      appendLinkOrText(head2, rec?.url, String(rec?.recallNumber ?? "record"));
+      head2.appendChild(doc.createTextNode(` (${String(rec?.date ?? "date unknown")})`));
+      li.appendChild(head2);
       li.appendChild(make(doc, "div", "prc-recall-title", plainRecallTitle(rec)));
       const detail = [];
       if (rec?.source) detail.push(String(rec.source));
@@ -1587,9 +1831,9 @@ function renderResultTo(container, result) {
 function renderResultsTo(container, results, changes = null) {
   const doc = container.ownerDocument;
   container.textContent = "";
-  const list4 = Array.isArray(results) ? results : [];
+  const list5 = Array.isArray(results) ? results : [];
   container.appendChild(make(doc, "h3", "prc-view-title", "Product Recall Check"));
-  if (!list4.length) {
+  if (!list5.length) {
     container.appendChild(make(doc, "p", "prc-muted", 'No results yet. Run "Check selected product for recalls" or "Check product recall" from the command palette.'));
     return container;
   }
@@ -1608,7 +1852,7 @@ function renderResultsTo(container, results, changes = null) {
   table.appendChild(thead);
   const tbody = make(doc, "tbody");
   let anyOtherBrand = false;
-  for (const r of list4) {
+  for (const r of list5) {
     const tr = make(doc, "tr");
     const status = String(r?.status ?? "not_checked");
     const name = displayName(r);
@@ -1645,7 +1889,18 @@ function renderResultsTo(container, results, changes = null) {
   if (anyOtherBrand) {
     container.appendChild(make(doc, "p", "prc-muted", "Recalls of other brands are not counted in these numbers."));
   }
-  const first = list4[0];
+  const warnings = [];
+  for (const r of list5) {
+    for (const w of Array.isArray(r?.warnings) ? r.warnings : []) {
+      if (w) warnings.push(`${displayName(r)}: ${String(w)}`);
+    }
+  }
+  if (warnings.length) {
+    const ul = make(doc, "ul", "prc-warnings");
+    for (const line of warnings) ul.appendChild(make(doc, "li", "", line));
+    container.appendChild(ul);
+  }
+  const first = list5[0];
   if (first?.searchedFrom && first?.searchedTo) {
     container.appendChild(make(doc, "p", "prc-disclaimer", `Searched ${first.searchedFrom} to ${first.searchedTo}. A match is by text: compare brand, model and dates with the official notice. "No match" does not show that a product is safe.`));
   }
