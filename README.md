@@ -42,6 +42,7 @@ Try the free check in your own vault before you buy.
 - If a list cannot be read, the product is shown as **Not checked**, never as "no match".
 - Results only count recalls of the brand you named; recalls of other brands are left out and said so.
 - When a recall writes a name another way ("bedrails" / "Bed Rails") or has the brand and the product written apart ("J. Crew" and "Sweaters"), the result shows a note saying so: in the result window, the sidebar, the inserted callout and below the table in the note.
+- FDA recalls that carry no recall number (the FDA data writes N/A) are treated as recalls without a number: two of them are not merged into one, a new one is reported as new, and it has no link. Before 0.1.6 one of two N/A recalls in a list could be dropped, a new one was not reported and its link was empty.
 
 ## Limits
 
@@ -51,6 +52,7 @@ Try the free check in your own vault before you buy.
 - Use short names. "Dresser" finds recalls that a full shop title misses.
 - Brand and product may stand in one box: "J. Crew sweater" also finds a recall that says "J. Crew" and "Sweaters" in different places. This is always a **possible match**, never a confirmed match, and the result says so. The brand may also come last ("sweater J Crew", "sweater by J Crew", "sweater JCrew"); this is always a possible match too. For food this works only when the record marks the brand, for example on the label or as the name of the company, so put the brand first there: "cheese Great Value" is not found, while "Great Value cheese" is. A name with other words in it, such as a color or a size ("J. Crew blue wool sweater"), can still be missed.
 - With a brand column, the brand may stand in the name again: "J. Crew sweater" next to the brand "J. Crew" gets the answer of "sweater". When the brand is taken out, a name of six words or fewer is still checked.
+- With a brand column, the brand may hold a company as an invoice prints it: "Oakmere Foods Inc" also finds "Oakmere Foods, Inc." When only the legal form differs, such as "Inc." and "LLC", the answer is a **possible match** and the result says to check that it is the same company. A shorter or longer company name is not taken as the same. This rule applies to the Pro note table check, where the brand stands in its own column; a single free check reads your text as a product name, so its answers are the same as in 0.1.5.
 - Dots, spaces and hyphens may differ: "bedrails" also finds "Bed Rails", and "JCrew" also finds "J. Crew". The result then shows how the recall writes the name. Typing errors are not corrected.
 - With the brand last, two-letter brands ("dryer GE", "RH") and brands made only of everyday words ("lamp American Play") are not found. Put the brand first ("GE dryer") instead.
 - Few consumer product recalls list a UPC (15 of 576 in the 12 months to December 2026), so search by name and brand too.
