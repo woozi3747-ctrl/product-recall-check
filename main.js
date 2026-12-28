@@ -41,7 +41,8 @@ __export(main_exports, {
   licenseState: () => licenseState,
   listCacheMinutes: () => listCacheMinutes,
   listStorage: () => listStorage,
-  normalizeData: () => normalizeData
+  normalizeData: () => normalizeData,
+  textAroundCursor: () => textAroundCursor
 });
 module.exports = __toCommonJS(main_exports);
 var import_obsidian = require("obsidian");
@@ -144,10 +145,10 @@ function codeDigits(keyword) {
   const core = digits.replace(/^0+/, "");
   return core.length >= 6 ? core : null;
 }
-function compoundRe(words, last) {
-  if (![...words, last].every((w) => /^\p{L}{3,}$/u.test(w))) return null;
+function compoundRe(words2, last) {
+  if (![...words2, last].every((w) => /^\p{L}{3,}$/u.test(w))) return null;
   const tail = lastWord(last);
-  const src = words.length ? words.map(escapeRe).join("") + tail : `(?:${FIRST_RE}${tail}|${tail}${SECOND_RE}(?:'s)?)`;
+  const src = words2.length ? words2.map(escapeRe).join("") + tail : `(?:${FIRST_RE}${tail}|${tail}${SECOND_RE}(?:'s)?)`;
   return new RegExp(`${EDGE_L}${src}${EDGE_R}`, "gu");
 }
 function isDifferentThing(folded, found) {
@@ -181,21 +182,21 @@ function compileKeywords(keywords, matchMode = "word") {
       out.push({ keyword, type: "code", re: new RegExp(`(?<!\\p{N})(?:0${SEP}{0,2})*${body}(?!\\p{N})`, "u"), also: loose ? shortUpcRe(core) : null, alsoType: "short-code" });
       continue;
     }
-    const words = folded.split(/[\s\-\u2010-\u2015]+/).filter(Boolean);
-    if (!words.length) {
+    const words2 = folded.split(/[\s\-\u2010-\u2015]+/).filter(Boolean);
+    if (!words2.length) {
       out.push({ keyword, type: "text", re: new RegExp(escapeRe(folded), "u") });
       continue;
     }
-    const last = words.pop();
-    const src = [...words.map(escapeRe), lastWord(last)].join(`${SEP}+`);
+    const last = words2.pop();
+    const src = [...words2.map(escapeRe), lastWord(last)].join(`${SEP}+`);
     out.push({
       keyword,
       folded,
       type: "word",
       re: new RegExp(`${EDGE_L}${src}${EDGE_R}`, "u"),
-      also: loose ? compoundRe(words, last) : null,
+      also: loose ? compoundRe(words2, last) : null,
       alsoType: "compound",
-      hint: (words[0] ?? last).slice(0, words.length ? void 0 : Math.max(2, last.length - 3))
+      hint: (words2[0] ?? last).slice(0, words2.length ? void 0 : Math.max(2, last.length - 3))
     });
   }
   return out;
@@ -250,6 +251,35 @@ function matchFields(compiled, fields) {
     matchReasons: reasons
   };
 }
+function link(url) {
+  const s = String(url ?? "").trim().replace(/^(https?):\/+/i, "$1://");
+  return /^https?:\/\/[^\s/]+\.[^\s]+$/i.test(s) ? s : null;
+}
+var words = (v) => [...new Set((String(v ?? "").toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? []).map((w) => w.replace(/s$/, "")))];
+var COMMON = /* @__PURE__ */ new Set(["and", "the", "with", "for", "set", "kid", "children", "girl", "boy", "brand"]);
+function foreignTitle(r) {
+  let last = String(r.URL ?? "").split("/").pop();
+  try {
+    last = decodeURIComponent(last);
+  } catch {
+  }
+  const address = new Set(words(last).filter((w) => /\p{L}/u.test(w)));
+  const subject = words(String(r.Title ?? "").split(/ due to /i)[0]).slice(0, 8);
+  if (address.size < 3 || !subject.length) return false;
+  if (subject.filter((w) => address.has(w)).length / subject.length >= 0.3) return false;
+  const title = new Set(words(r.Title));
+  return !(r.Products ?? []).some((p) => words(p.Name).some((w) => !COMMON.has(w) && title.has(w)));
+}
+var levelOf = (reasons) => !reasons.length ? null : reasons.some((r) => r.level === "exact") ? "exact" : "possible";
+function addNames(found, compiled, fields) {
+  const have = new Set(found.matchedKeywords);
+  const more = matchFields(compiled.filter((c) => !have.has(c.keyword)), fields);
+  if (!more.matchReasons.length) return found;
+  for (const k of more.matchedKeywords) have.add(k);
+  const matchReasons = [...found.matchReasons, ...more.matchReasons.map((r) => ({ ...r, level: "possible" }))];
+  return { matchedKeywords: compiled.map((c) => c.keyword).filter((k) => have.has(k)), matchLevel: levelOf(matchReasons), matchReasons };
+}
+var companyName = (name) => String(name ?? "").replace(/(?:,|(?<=\b(?:inc|llc|ltd|co|corp|limited|company)\.?)|(?<=\)))\s+of\s+(?!.*\sof\s)[^()]*$/i, "").trim();
 var TEXT_FIELDS = /* @__PURE__ */ new Set(["description", "products.description"]);
 var NOT_USED = /\b(do|does)(?:\s+not|n't)\s+(?:use|need|require)\s+(?:an?\s+|any\s+)?$/;
 var NEXT = /^\s*(?:$|[.,;:!?)]|(?:or|and|nor|but)\s)/;
@@ -290,6 +320,10 @@ function softenNegated(result, compiled, fields) {
   return { ...result, matchReasons, matchLevel: matchReasons.some((r) => r.level === "exact") ? "exact" : "possible" };
 }
 var DAY = 24 * 60 * 60 * 1e3;
+function softenTitle(found) {
+  const matchReasons = found.matchReasons.map((m) => m.field === "title" ? { ...m, level: "possible" } : m);
+  return { ...found, matchReasons, matchLevel: levelOf(matchReasons) };
+}
 function normalize(r, compiled, { soften = false } = {}) {
   const products = (r.Products || []).map((p) => ({
     name: p.Name || null,
@@ -302,6 +336,9 @@ function normalize(r, compiled, { soften = false } = {}) {
   const remedies = (r.Remedies || []).map((x) => x.Name).filter(Boolean);
   const manufacturers = (r.Manufacturers || []).map((m) => m.Name).filter(Boolean);
   const retailers = (r.Retailers || []).map((x) => x.Name).filter(Boolean);
+  const importers = (r.Importers || []).map((x) => x.Name).filter(Boolean);
+  const distributors = (r.Distributors || []).map((x) => x.Name).filter(Boolean);
+  const wrongTitle = foreignTitle(r);
   const fields = [
     ["title", r.Title],
     ...products.flatMap((p) => [
@@ -315,15 +352,20 @@ function normalize(r, compiled, { soften = false } = {}) {
     ...hazards.map((h) => ["hazards", h]),
     ["description", r.Description]
   ];
-  const found = matchFields(compiled, fields);
-  const { matchedKeywords, matchLevel, matchReasons } = soften ? softenNegated(found, compiled, fields) : found;
+  let found = matchFields(compiled, fields);
+  if (soften) {
+    found = softenNegated(found, compiled, fields);
+    if (wrongTitle) found = softenTitle(found);
+    found = addNames(found, compiled, [...importers.map((n) => ["importers", companyName(n)]), ...distributors.map((n) => ["distributors", companyName(n)])]);
+  }
+  const { matchedKeywords, matchLevel, matchReasons } = found;
   return {
     recallId: r.RecallID,
     recallNumber: r.RecallNumber,
     title: r.Title,
     recallDate: r.RecallDate,
     lastPublishDate: r.LastPublishDate,
-    url: r.URL,
+    url: link(r.URL) ?? r.URL,
     description: r.Description,
     consumerContact: r.ConsumerContact || null,
     products,
@@ -336,7 +378,11 @@ function normalize(r, compiled, { soften = false } = {}) {
     matchLevel,
     matchReasons,
     // CPSC republishes old recalls; flag truly new ones by recall date.
-    isNewRecall: Date.now() - new Date(r.RecallDate).getTime() < 90 * 24 * 60 * 60 * 1e3
+    isNewRecall: Date.now() - new Date(r.RecallDate).getTime() < 90 * 24 * 60 * 60 * 1e3,
+    // New fields go to the end, so that the columns of existing exports keep their order.
+    importers,
+    distributors,
+    titleNote: wrongTitle ? "CPSC sent this record with the title of another recall. Go by products and url." : null
   };
 }
 var FIRST2 = `
@@ -464,13 +510,23 @@ function matchFields2(compiled, fields) {
     matchReasons: reasons
   };
 }
+var levelOf2 = (reasons) => !reasons.length ? null : reasons.some((r) => r.level === "exact") ? "exact" : "possible";
+function addNames2(found, compiled, fields) {
+  const have = new Set(found.matchedKeywords);
+  const more = matchFields2(compiled.filter((c) => !have.has(c.keyword)), fields);
+  if (!more.matchReasons.length) return found;
+  for (const k of more.matchedKeywords) have.add(k);
+  const matchReasons = [...found.matchReasons, ...more.matchReasons.map((r) => ({ ...r, level: "possible" }))];
+  return { matchedKeywords: compiled.map((c) => c.keyword).filter((k) => have.has(k)), matchLevel: levelOf2(matchReasons), matchReasons };
+}
 var isBlank = (value) => value === void 0 || value === null || String(value).trim() === "";
 var sortFields = (_, value) => value && typeof value === "object" && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a < b ? -1 : 1)) : value;
 var hasKey2 = (row, key) => !key.some((field) => isBlank(row[field]));
 var rowId2 = (row, key) => hasKey2(row, key) ? JSON.stringify(key.map((field) => row[field])) : JSON.stringify(row, sortFields);
 var list = (v) => Array.isArray(v) ? v : v ? [v] : [];
-function normalize2(r, category, compiled) {
-  const { matchedKeywords, matchLevel, matchReasons } = matchFields2(compiled, [
+var LABEL_NAMES = ["brand_name", "generic_name", "substance_name", "manufacturer_name"];
+function normalize2(r, category, compiled, { names = false } = {}) {
+  let found = matchFields2(compiled, [
     ["productDescription", r.product_description],
     ["firm", r.recalling_firm],
     ["reasonForRecall", r.reason_for_recall],
@@ -481,6 +537,8 @@ function normalize2(r, category, compiled) {
     ...list(r.openfda?.package_ndc).map((u) => ["openfda.package_ndc", u]),
     ...list(r.openfda?.product_ndc).map((u) => ["openfda.product_ndc", u])
   ]);
+  if (names) found = addNames2(found, compiled, LABEL_NAMES.flatMap((f) => list(r.openfda?.[f]).map((v) => [`openfda.${f}`, v])));
+  const { matchedKeywords, matchLevel, matchReasons } = found;
   return {
     category,
     recallNumber: r.recall_number,
@@ -507,13 +565,13 @@ var SPLIT = new RegExp(`[\\s${DASHES}]+`);
 var SQUASH = new RegExp(`[\\s${DASHES}]+`, "g");
 var fold4 = (text) => String(text).normalize("NFKD").replace(/\p{M}/gu, "").replace(/[\u2018\u2019\u02BC]/g, "'").toLowerCase();
 function wordIndex(postings) {
-  const words = [...postings.keys()];
+  const words2 = [...postings.keys()];
   const text = `
-${words.join("\n")}
+${words2.join("\n")}
 `;
   const starts = [];
   let at = 1;
-  for (const w of words) {
+  for (const w of words2) {
     starts.push(at);
     at += w.length + 1;
   }
@@ -534,8 +592,8 @@ ${words.join("\n")}
       found = /* @__PURE__ */ new Set();
       for (let pos = text.indexOf(part); pos >= 0; ) {
         const w = wordAt(pos);
-        for (const i of postings.get(words[w])) found.add(i);
-        pos = text.indexOf(part, starts[w] + words[w].length);
+        for (const i of postings.get(words2[w])) found.add(i);
+        pos = text.indexOf(part, starts[w] + words2[w].length);
       }
       cache.set(part, found);
     }
@@ -595,11 +653,12 @@ var MAX_TEXT = 200;
 var LONG_NAME_WORDS = 6;
 var COLUMNS = {
   id: ["id", "sku", "seller sku", "seller-sku", "asin", "item id", "product id", "item number"],
-  name: ["name", "product", "product name", "item", "item name", "item-name", "title", "description"],
-  brand: ["brand", "brand name", "manufacturer", "vendor"],
-  model: ["model", "model number", "model no", "mpn", "part number"],
-  upc: ["upc", "ean", "gtin", "barcode", "upc/ean", "gtin/upc", "upc code", "variant barcode", "ndc"]
+  name: ["name", "product", "product name", "item", "item name", "item-name", "title", "description", "\uC81C\uD488", "\uC81C\uD488\uBA85", "\uC0C1\uD488", "\uC0C1\uD488\uBA85", "\uD488\uBA85", "\uD488\uBAA9", "\uD488\uBAA9\uBA85", "\uC774\uB984", "\uBB3C\uAC74"],
+  brand: ["brand", "brand name", "manufacturer", "vendor", "\uBE0C\uB79C\uB4DC", "\uC81C\uC870\uC0AC", "\uC81C\uC870\uC6D0", "\uBA54\uC774\uCEE4"],
+  model: ["model", "model number", "model no", "mpn", "part number", "\uBAA8\uB378", "\uBAA8\uB378\uBA85", "\uBAA8\uB378\uBC88\uD638"],
+  upc: ["upc", "ean", "gtin", "barcode", "upc/ean", "gtin/upc", "upc code", "variant barcode", "ndc", "\uBC14\uCF54\uB4DC", "\uBC14\uCF54\uB4DC\uBC88\uD638"]
 };
+var headerName = (h) => String(h).normalize("NFC").trim().toLowerCase().replace(/_/g, " ");
 var NOTHING = /^(?:n\/?a|none|null|undefined|unknown|unbranded|generic|does not apply|-+|\.+)$/i;
 var clean = (v) => {
   if (v === void 0 || v === null || typeof v === "object") return null;
@@ -647,7 +706,7 @@ function parseTable(text) {
 function readTable(text) {
   const rows = parseTable(text);
   if (!rows.length) return [];
-  const head = rows[0].map((c) => c.trim().toLowerCase().replace(/_/g, " "));
+  const head = rows[0].map(headerName);
   const at = {};
   for (const [field, names] of Object.entries(COLUMNS)) {
     const hit = names.map((n) => head.indexOf(n)).find((i) => i >= 0);
@@ -689,6 +748,7 @@ function readProduct(raw) {
   }
   if (!out.name && !out.model && !out.upc && !out.brand) return id(out) ? { ...out, warnings, empty: true } : null;
   out.longName = Boolean(out.name) && out.name.split(" ").length > LONG_NAME_WORDS;
+  out.notEnglish = [...out.name ?? ""].some((ch) => /\p{L}/u.test(ch) && !/[\p{Script=Latin}\p{Script=Greek}\p{Script=Common}]/u.test(ch));
   return { ...out, warnings };
 }
 var id = (p) => p.id;
@@ -787,6 +847,7 @@ async function readSource(source, daysBack, options = {}) {
 var MAX_DAYS = 1095;
 var TEXT = 500;
 var MAX_RECALLS = 1e5;
+var NOT_ENGLISH = "The U.S. recall lists are in English, so this name cannot be found in them. Use the English name.";
 var STATUSES = ["match", "possible_match", "other_brand", "not_checked", "no_match"];
 var iso = (v) => {
   const s = String(v ?? "");
@@ -803,7 +864,9 @@ var cpscText = (r) => [
   ...(r.Products ?? []).flatMap((p) => [p.Name, p.Model, p.Type, p.Description]),
   ...(r.ProductUPCs ?? []).map((u) => u.UPC),
   ...(r.Manufacturers ?? []).map((m) => m.Name),
-  ...(r.Hazards ?? []).map((h) => h.Name)
+  ...(r.Hazards ?? []).map((h) => h.Name),
+  ...(r.Importers ?? []).map((m) => m.Name),
+  ...(r.Distributors ?? []).map((m) => m.Name)
 ];
 var list2 = (v) => Array.isArray(v) ? v : v ? [v] : [];
 var fdaText = (r) => [
@@ -814,14 +877,18 @@ var fdaText = (r) => [
   r.more_code_info,
   ...list2(r.openfda?.upc),
   ...list2(r.openfda?.package_ndc),
-  ...list2(r.openfda?.product_ndc)
+  ...list2(r.openfda?.product_ndc),
+  ...["brand_name", "generic_name", "substance_name", "manufacturer_name"].flatMap((k) => list2(r.openfda?.[k]))
 ];
+var companies = (source, raw) => source === "consumer" ? ["Importers", "Distributors"].flatMap((k) => (raw[k] ?? []).map((m) => [k, companyName(m.Name)])) : ["brand_name", "manufacturer_name"].flatMap((k) => list2(raw.openfda?.[k]).map((v) => [k, v]));
+var brandsOf = (source, raw, compiled) => new Set(matchFields(compiled, companies(source, raw)).matchReasons.filter((r) => r.level === "exact").map((r) => r.keyword));
+var ADDED_FIELDS = /^(?:importers|distributors|openfda\.(?:brand|generic|substance|manufacturer)_name)$/;
 function toRecord(source, raw, compiled) {
   if (source === "consumer") {
     const r2 = normalize(raw, compiled, { soften: true });
     return { reasons: r2.matchReasons, recall: { source: SOURCES[source], recallNumber: r2.recallNumber ? String(r2.recallNumber) : null, date: iso(r2.recallDate), title: cut(r2.title), product: cut((raw.Products ?? []).map((p) => p.Name).filter(Boolean).join("; ")), reason: cut(r2.hazards.join("; ")), remedy: cut(r2.remedies.join("; ")), classification: null, url: r2.url || null } };
   }
-  const r = normalize2(raw, source, compiled);
+  const r = normalize2(raw, source, compiled, { names: true });
   const number = r.recallNumber ? String(r.recallNumber) : null;
   return { reasons: r.matchReasons, recall: { source: SOURCES[source], recallNumber: number, date: iso(r.reportDate), title: cut(r.productDescription), product: null, reason: cut(r.reasonForRecall), remedy: null, classification: r.classification || null, url: number ? `https://api.fda.gov/${source}/enforcement.json?search=recall_number:%22${encodeURIComponent(number)}%22` : null } };
 }
@@ -899,6 +966,7 @@ async function check(job, options = {}) {
     for (const [n, some] of candidates(texts, compiled)) {
       const { reasons, recall } = toRecord(source, raws[n], some);
       if (!reasons.length) continue;
+      const brands = brandsOf(source, raws[n], some);
       const hits = /* @__PURE__ */ new Map();
       for (const reason of reasons) {
         for (const [p, kind] of users.get(reason.keyword)) {
@@ -907,14 +975,15 @@ async function check(job, options = {}) {
         }
       }
       for (const [p, all] of hits) {
-        const brandFound = all.some(([kind, r]) => kind === "brand" && r.level === "exact");
+        const inText = all.some(([kind, r]) => kind === "brand" && r.level === "exact");
+        const brandFound = inText || all.some(([kind, r]) => kind === "brand" && brands.has(r.keyword));
         const own = all.filter(([kind]) => kind !== "brand" || !(p.name || p.model || p.upc));
         if (!own.length) continue;
         const rated = own.map(([kind, r]) => ({ kind, r, level: rate(kind, r.keyword, r, Boolean(p.brand), brandFound) })).sort((a, b) => b.level - a.level);
         const best = rated[0];
         found.get(p).push({
           level: best.level,
-          recall: { match: best.level === STRONG ? "match" : best.level === POSSIBLE ? "possible_match" : "other_brand", ...recall, matchedOn: [...new Set(rated.filter((x) => x.level === best.level).map((x) => x.kind))], matchedText: best.r.matchedText, foundIn: best.r.field, context: best.r.snippet, brandFound: p.brand ? brandFound : null }
+          recall: { match: best.level === STRONG ? "match" : best.level === POSSIBLE ? "possible_match" : "other_brand", ...recall, matchedOn: [...new Set(rated.filter((x) => x.level === best.level).map((x) => x.kind))], matchedText: best.r.matchedText, foundIn: best.r.field, context: best.r.snippet, brandFound: p.brand ? brandFound : null, byAddedName: ADDED_FIELDS.test(best.r.field) || brandFound && !inText }
         });
       }
     }
@@ -924,8 +993,9 @@ async function check(job, options = {}) {
   const results = products.map((p) => {
     const hits = found.get(p).sort((a, b) => b.level - a.level || String(b.recall.date).localeCompare(String(a.recall.date)));
     const warnings = [...p.warnings];
-    const nothingToSearch = p.empty || p.longName && !p.model && !p.upc;
+    const nothingToSearch = p.empty || (p.longName || p.notEnglish) && !p.model && !p.upc;
     if (p.longName) warnings.push(`The name has more than 6 words. A recall has to contain them in this order, so it is rarely found. Use a short name such as "space heater".${nothingToSearch ? "" : " The other fields were checked."}`);
+    if (p.notEnglish) warnings.push(`${NOT_ENGLISH}${nothingToSearch ? "" : " The other fields were checked."}`);
     if (p.empty) warnings.push("No usable name, model, UPC or brand is left in this row.");
     let status;
     if (hits.length) status = hits[0].recall.match;
@@ -972,8 +1042,7 @@ var FENCE = /^ {0,3}(`{3,}|~{3,})/;
 var OPEN = "%% product-recall-check %%";
 var CLOSE = "%% product-recall-check end %%";
 var DELIMITER = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/;
-var NAME_COLUMNS = ["name", "product", "product name", "item", "item name", "item-name", "title", "description"];
-var OTHER_COLUMNS = ["brand", "brand name", "manufacturer", "vendor", "model", "model number", "model no", "mpn", "part number", "upc", "ean", "gtin", "barcode", "upc/ean", "gtin/upc", "upc code", "variant barcode", "ndc"];
+var PRODUCT_COLUMNS = new Set(["name", "brand", "model", "upc"].flatMap((f) => COLUMNS[f]));
 function splitRow(line) {
   const cells = [];
   let cell = "";
@@ -1030,8 +1099,8 @@ function findTables(text) {
       i += 1;
     }
     i -= 1;
-    const names = header.map((h) => h.toLowerCase().replace(/_/g, " "));
-    tables.push({ start, end: i, header, rows, usable: names.some((n) => NAME_COLUMNS.includes(n) || OTHER_COLUMNS.includes(n)) });
+    const names = header.map(headerName);
+    tables.push({ start, end: i, header, rows, usable: names.some((n) => PRODUCT_COLUMNS.has(n)) });
   }
   return tables;
 }
@@ -1050,21 +1119,22 @@ var safe = (v, max = 120) => {
   return short.replace(/\bhttps?:\/\//gi, "").replace(/[\\`*_[\]<>|#~=$^!]/g, "\\$&").replace(/%%/g, "%\u200B%").replace(/&/g, "&amp;");
 };
 var LABEL = { match: "Match", possible_match: "Possible match", other_brand: "Other brand", no_match: "No match", not_checked: "Not checked" };
-var link = (r) => {
+var link2 = (r) => {
   const number = safe(r.recallNumber ?? "record", 40);
   const url = String(r.url ?? "").trim().replace(/^https:\/+/, "https://");
   return /^https:\/\/[^\s()<>|]+$/.test(url) ? `[${number}](${url})` : number;
 };
 var amount = (r) => r.status === "match" && r.possibleMatches ? `${r.matches} + ${r.possibleMatches} possible` : String(r.matches || r.possibleMatches);
 var wordsOf = (v) => new Set((String(v ?? "").toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? []).map((w) => w.replace(/s$/, "")));
-var COMMON = /* @__PURE__ */ new Set(["and", "the", "with", "for", "set", "kid", "children", "girl", "boy", "brand"]);
+var COMMON2 = /* @__PURE__ */ new Set(["and", "the", "with", "for", "set", "kid", "children", "girl", "boy", "brand"]);
 function headline(r) {
   const title = wordsOf(r.title);
-  const product = [...wordsOf(r.product)].filter((w) => !COMMON.has(w));
+  const product = [...wordsOf(r.product)].filter((w) => !COMMON2.has(w));
   return !product.length || product.some((w) => title.has(w)) ? safe(r.title) : `${safe(r.title, 80)} (the record names this product: ${safe(r.product, 60)})`;
 }
 var NEW_SHOWN = 5;
-function renderBlock(results, { checkedOn, changes = null } = {}) {
+var named = (list4) => list4.map((c) => `${safe(c.product, 60)} (${c.recalls.slice(0, NEW_SHOWN).map(link2).join(", ")}${c.recalls.length > NEW_SHOWN ? ` and ${c.recalls.length - NEW_SHOWN} more` : ""})`).join("; ");
+function renderBlock(results, { checkedOn, changes = null, added = [] } = {}) {
   const list4 = results.filter((r) => ["match", "possible_match"].includes(r.status));
   const others = results.filter((r) => r.status === "other_brand").length;
   const quiet = results.filter((r) => r.status === "no_match").length + others;
@@ -1076,14 +1146,15 @@ function renderBlock(results, { checkedOn, changes = null } = {}) {
     for (const r of list4) {
       const top = r.recalls[0];
       const name = safe(r.name ?? r.model ?? r.upc ?? r.brand ?? r.id, 60);
-      out.push(`| ${name} | ${LABEL[r.status]} | ${amount(r)} | ${top.date ?? ""} | ${link(top)}: ${headline(top)} |`);
+      out.push(`| ${name} | ${LABEL[r.status]} | ${amount(r)} | ${top.date ?? ""} | ${link2(top)}: ${headline(top)} |`);
     }
     out.push("");
   }
   if (list4.some((r) => r.recallsFound > r.matches + r.possibleMatches)) out.push("Recalls of other brands are not in these numbers.", "");
   if (quiet) out.push(`${quiet} ${quiet === 1 ? "product" : "products"}: no recall of this product found${others ? ` (${others} with recalls of other brands)` : ""}.`, "");
-  if (missed.length) out.push(`**Not checked:** ${missed.map((r) => safe(r.name ?? r.model ?? r.upc ?? r.id ?? `row ${r.position}`, 60)).join(", ")}. This does not mean that there is no recall.`, "");
-  if (changes) out.push(changes.length ? `New since the last check: ${changes.map((c) => `${safe(c.product, 60)} (${c.recalls.slice(0, NEW_SHOWN).map(link).join(", ")}${c.recalls.length > NEW_SHOWN ? ` and ${c.recalls.length - NEW_SHOWN} more` : ""})`).join("; ")}.` : "Nothing new since the last check.", "");
+  if (missed.length) out.push(`**Not checked:** ${missed.map((r) => safe(r.name ?? r.model ?? r.upc ?? r.id ?? `row ${r.position}`, 60)).join(", ")}. This does not mean that there is no recall.${missed.some((r) => r.warnings?.some((w) => w.startsWith(NOT_ENGLISH))) ? " The U.S. lists are in English: use the English product name." : ""}`, "");
+  if (changes) out.push(changes.length ? `New since the last check: ${named(changes)}.` : "Nothing new since the last check.", "");
+  if (added.length) out.push(`Also found now, because this version reads more of the recall lists: ${named(added)}.`, "");
   out.push(`Searched ${searchedFrom} to ${searchedTo} in: ${sourcesChecked.join(", ") || "no source"}. A match is by text: compare brand, model and dates with the notice. "No match" does not show that a product is safe. Not for emergency alerts.`, "", CLOSE);
   return out.join("\n");
 }
@@ -1104,6 +1175,7 @@ var productOf = (r) => JSON.stringify([r.name, r.brand, r.model, r.upc].map((v) 
 function compare(results, before) {
   const state = {};
   const changes = [];
+  const added = [];
   for (const r of results) {
     const k = productOf(r);
     const old = before?.[k];
@@ -1113,14 +1185,16 @@ function compare(results, before) {
     }
     const hits = r.recalls.filter((x) => x.match !== "other_brand");
     const cutOff = r.recallsFound > r.recalls.length;
-    state[k] = { ids: hits.map(idOf), newest: hits.map((x) => x.date ?? "").sort().at(-1) ?? "", ...cutOff ? {} : { all: true } };
+    state[k] = { ids: hits.map(idOf), newest: hits.map((x) => x.date ?? "").sort().at(-1) ?? "", ...cutOff ? {} : { all: true }, names: true };
     if (!old) continue;
     const known = new Set(old.ids);
     const complete = old.all || !cutOff && old.ids.length < 50;
-    const fresh = hits.filter((x) => !known.has(idOf(x)) && (complete || (x.date ?? "") > old.newest));
+    const missed = old.names ? [] : hits.filter((x) => x.byAddedName && !known.has(idOf(x)));
+    if (missed.length) added.push({ product: r.name ?? r.model ?? r.upc ?? r.brand, recalls: missed });
+    const fresh = hits.filter((x) => !known.has(idOf(x)) && !missed.includes(x) && (complete || (x.date ?? "") > old.newest));
     if (fresh.length) changes.push({ product: r.name ?? r.model ?? r.upc ?? r.brand, recalls: fresh });
   }
-  return { changes, state, first: !before };
+  return { changes, added, state, first: !before };
 }
 var list3 = (v) => Array.isArray(v) ? v : v ? [v] : [];
 var pick = (from, keys) => {
@@ -1133,9 +1207,9 @@ var put = (out, key, rows) => {
   if (full.length) out[key] = full;
 };
 var CPSC = ["RecallNumber", "RecallDate", "Title", "Description", "URL"];
-var CPSC_LISTS = { Products: ["Name", "Model", "Type", "Description"], ProductUPCs: ["UPC"], Manufacturers: ["Name"], Hazards: ["Name"], Remedies: ["Name"] };
+var CPSC_LISTS = { Products: ["Name", "Model", "Type", "Description"], ProductUPCs: ["UPC"], Manufacturers: ["Name"], Importers: ["Name"], Distributors: ["Name"], Hazards: ["Name"], Remedies: ["Name"] };
 var FDA = ["recall_number", "classification", "report_date", "recalling_firm", "product_description", "reason_for_recall", "code_info", "more_code_info"];
-var FDA_CODES = ["upc", "package_ndc", "product_ndc"];
+var FDA_LABEL = ["upc", "package_ndc", "product_ndc", "brand_name", "generic_name", "substance_name", "manufacturer_name"];
 var FIELDS = { consumer: [...CPSC, ...Object.keys(CPSC_LISTS)], fda: [...FDA, "openfda"] };
 var NEVER_EMPTY_DAYS2 = 60;
 var blank = (v) => v === void 0 || v === null || String(v).trim() === "";
@@ -1148,12 +1222,12 @@ function slimCpsc(r) {
 function slimFda(r) {
   if (blank(r?.recall_number)) return r;
   const out = pick(r, FDA);
-  const codes = {};
-  for (const k of FDA_CODES) {
+  const label = {};
+  for (const k of FDA_LABEL) {
     const some = list3(r.openfda?.[k]);
-    if (some.length) codes[k] = some;
+    if (some.length) label[k] = some;
   }
-  if (Object.keys(codes).length) out.openfda = codes;
+  if (Object.keys(label).length) out.openfda = label;
   return out;
 }
 function slimBody(address, body) {
@@ -1180,7 +1254,7 @@ var fetchFrom = (requestUrl2) => async (url, init = {}) => {
   const r = await (stop ? Promise.race([work, stop]) : work);
   return { ok: r.status >= 200 && r.status < 300, status: r.status, text: async () => r.text };
 };
-var FORM = 1;
+var FORM = 2;
 var LOAD_MS = 3e3;
 var SAVE_MS = 500;
 var dayOf = (ms) => new Date(ms).toISOString().slice(0, 10);
@@ -1294,9 +1368,9 @@ async function checkNote(text, { tableNumber = 0, before = null, input = {}, ...
   if (!table) throw new Error("No product table found in this note. The first row of the table must name a column, for example: name, brand, model or upc.");
   if (!table.rows.length) throw new Error("The product table has no rows.");
   const { results, summary } = await run2({ maxRecallsPerProduct: 1e5, ...input, productTable: toSheet(table) }, options);
-  const { changes, state, first } = compare(results, before);
-  const block = renderBlock(results, { changes: first ? null : changes });
-  return { text: writeBelow(text, table, block), block, results, summary, state, changes };
+  const { changes, added, state, first } = compare(results, before);
+  const block = renderBlock(results, { changes: first ? null : changes, added });
+  return { text: writeBelow(text, table, block), block, results, summary, state, changes, added };
 }
 
 // src/format.js
@@ -1399,7 +1473,7 @@ function buildCallout(result) {
   } else if (status === "other_brand") {
     lines.push("> **Other brand**: only recalls of other brands matched the search text. Check the official notices before you act.");
   } else if (status === "not_checked") {
-    lines.push("> **Not checked**: the recall list could not be read. This does not mean that there is no recall.");
+    lines.push(`> **Not checked**: ${r.sourcesNotChecked?.length ? "the recall list could not be read." : safe(r.warnings?.[0] ?? "there was nothing to search for.", 300)} This does not mean that there is no recall.`);
   } else {
     lines.push('> **No match**: no recall of this product found in the searched period. "No match" does not show that a product is safe.');
   }
@@ -1409,6 +1483,23 @@ function buildCallout(result) {
   }
   lines.push("> A match is by text: compare brand, model and dates with the official notice. Not medical or legal advice.");
   return lines.join("\n");
+}
+function padBefore(before) {
+  const text = String(before ?? "");
+  if (!text) return "";
+  if (text.endsWith("\n\n")) return "";
+  if (text.endsWith("\n")) return "\n";
+  return "\n\n";
+}
+function padAfter(after) {
+  const text = String(after ?? "");
+  if (!text) return "";
+  if (text.startsWith("\n\n")) return "";
+  if (text.startsWith("\n")) return "\n";
+  return "\n\n";
+}
+function wrapCallout(callout, before, after) {
+  return `${padBefore(before)}${callout}${padAfter(after)}`;
 }
 
 // src/render.js
@@ -1461,7 +1552,7 @@ function renderResultTo(container, result) {
   } else if (status === "no_match") {
     card.appendChild(make(doc, "p", "prc-quiet", 'No recall of this product found in the searched period. "No match" does not show that a product is safe.'));
   } else if (status === "not_checked") {
-    card.appendChild(make(doc, "p", "prc-quiet", "The recall list could not be read, so this product was not checked. This does not mean that there is no recall."));
+    card.appendChild(make(doc, "p", "prc-quiet", (r.sourcesNotChecked?.length ? "The recall list could not be read, so this product was not checked." : "This product was not checked, for the reason above.") + " This does not mean that there is no recall."));
   } else if (status === "other_brand") {
     card.appendChild(make(doc, "p", "prc-quiet", "Only recalls of other brands matched the search text. Check the official notices before you act."));
   }
@@ -1512,7 +1603,7 @@ function renderResultsTo(container, results, changes = null) {
   const table = make(doc, "table", "prc-table");
   const thead = make(doc, "thead");
   const headRow = make(doc, "tr");
-  for (const h of ["Product", "Result", "Recalls", "Newest", "Recall"]) headRow.appendChild(make(doc, "th", "", h));
+  for (const h of ["Product", "Result", "Recalls", "Newest", "Recall"]) headRow.appendChild(make(doc, "th", h === "Result" ? "prc-status" : "", h));
   thead.appendChild(headRow);
   table.appendChild(thead);
   const tbody = make(doc, "tbody");
@@ -1548,7 +1639,9 @@ function renderResultsTo(container, results, changes = null) {
     tbody.appendChild(tr);
   }
   table.appendChild(tbody);
-  container.appendChild(table);
+  const wrap = make(doc, "div", "prc-table-wrap");
+  wrap.appendChild(table);
+  container.appendChild(wrap);
   if (anyOtherBrand) {
     container.appendChild(make(doc, "p", "prc-muted", "Recalls of other brands are not counted in these numbers."));
   }
@@ -1581,6 +1674,24 @@ function listStorage() {
 }
 function listCacheMinutes(mobile = Boolean(import_obsidian.Platform?.isMobile)) {
   return mobile ? LIST_MINUTES_MOBILE : LIST_MINUTES_DESKTOP;
+}
+function textAroundCursor(editor) {
+  try {
+    if (typeof editor?.getValue === "function" && typeof editor.getCursor === "function" && typeof editor.posToOffset === "function") {
+      const value2 = String(editor.getValue() ?? "");
+      const from = editor.posToOffset(editor.getCursor("from"));
+      const to = editor.posToOffset(editor.getCursor("to"));
+      if (Number.isInteger(from) && Number.isInteger(to) && from >= 0 && to >= from && to <= value2.length) {
+        return { before: value2.slice(0, from), after: value2.slice(to) };
+      }
+    }
+  } catch {
+  }
+  const selection = typeof editor?.getSelection === "function" ? String(editor.getSelection() ?? "") : "";
+  const value = typeof editor?.getValue === "function" ? String(editor.getValue() ?? "") : "";
+  const at = selection ? value.indexOf(selection) : -1;
+  if (at >= 0) return { before: value.slice(0, at), after: value.slice(at + selection.length) };
+  return null;
 }
 function createListCache(direct, { mobile, storage } = {}) {
   return remember(direct, {
@@ -1752,7 +1863,7 @@ var ProductRecallCheckSettingTab = class extends import_obsidian.PluginSettingTa
       this.plugin.configureAutoRecheck();
     }));
     heading("Cache");
-    new import_obsidian.Setting(containerEl).setName("Cached recall lists").setDesc("Downloaded CPSC and FDA lists are kept on this device, outside the vault (about 2.4 MB): for up to 6 hours on desktop and 24 hours on mobile. Clear them to download fresh lists on the next check.").addButton((button) => button.setButtonText("Clear cache").onClick(() => {
+    new import_obsidian.Setting(containerEl).setName("Cached recall lists").setDesc("Downloaded CPSC and FDA lists are kept on this device, outside the vault (about 2.5 MB): for up to 6 hours on desktop and 24 hours on mobile. Clear them to download fresh lists on the next check.").addButton((button) => button.setButtonText("Clear cache").onClick(() => {
       this.plugin.clearCache();
       new import_obsidian.Notice("Cached recall lists cleared.");
     }));
@@ -1778,6 +1889,8 @@ var ProductRecallCheckPlugin = class extends import_obsidian.Plugin {
     this.lastChanges = null;
     this.autoTimer = null;
     this.autoRunning = false;
+    this.sourceView = null;
+    this.lastMarkdownView = null;
     this.directFetch = fetchFrom(import_obsidian.requestUrl);
     this.listStorage = listStorage();
     this.lists = createListCache(this.directFetch, { storage: this.listStorage });
@@ -1804,6 +1917,15 @@ var ProductRecallCheckPlugin = class extends import_obsidian.Plugin {
       this.activateView();
     });
     this.addSettingTab(new ProductRecallCheckSettingTab(this.app, this));
+    const workspace = this.app.workspace;
+    if (typeof workspace.on === "function") {
+      this.registerEvent(workspace.on("active-leaf-change", (leaf) => {
+        const view = leaf?.view;
+        if (view && view.editor && typeof view.getViewType === "function" && view.getViewType() === "markdown") {
+          this.lastMarkdownView = view;
+        }
+      }));
+    }
     this.configureAutoRecheck();
   }
   onunload() {
@@ -1815,6 +1937,8 @@ var ProductRecallCheckPlugin = class extends import_obsidian.Plugin {
     this.app.workspace.detachLeavesOfType(VIEW_TYPE);
     this.lastResults = [];
     this.lastChanges = null;
+    this.sourceView = null;
+    this.lastMarkdownView = null;
   }
   async save() {
     await this.saveData(this.data);
@@ -1903,7 +2027,41 @@ var ProductRecallCheckPlugin = class extends import_obsidian.Plugin {
     if (source.view && source.view.editor) source.view.editor.setValue(text);
     else await this.app.vault.modify(source.file, text);
   }
+  // The note the check was started from. While the result modal is open the user may click the
+  // sidebar, and the active leaf is then the sidebar view instead of a Markdown view.
+  captureSourceView() {
+    const view = this.app.workspace.getActiveViewOfType(import_obsidian.MarkdownView);
+    this.sourceView = view && view.editor ? view : null;
+    if (this.sourceView) this.lastMarkdownView = this.sourceView;
+  }
+  isMarkdownView(view) {
+    return Boolean(view) && Boolean(view.editor) && typeof view.getViewType === "function" && view.getViewType() === "markdown";
+  }
+  isViewAttached(view) {
+    if (!view || !view.editor) return false;
+    if (!view.leaf) return true;
+    const leaves = this.app.workspace.getLeavesOfType?.("markdown") ?? [];
+    return leaves.some((leaf) => leaf === view.leaf || leaf?.view === view);
+  }
+  // The view whose editor receives the callout: the active note, else the note the check started
+  // from, else the last active note, else the most recent Markdown leaf that has an editor.
+  findInsertionView() {
+    const workspace = this.app.workspace;
+    const active = workspace.getActiveViewOfType(import_obsidian.MarkdownView);
+    if (active && active.editor) return active;
+    if (this.isViewAttached(this.sourceView)) return this.sourceView;
+    if (this.isViewAttached(this.lastMarkdownView)) return this.lastMarkdownView;
+    const recent = typeof workspace.getMostRecentLeaf === "function" ? workspace.getMostRecentLeaf() : null;
+    if (this.isMarkdownView(recent?.view)) return recent.view;
+    const leaves = workspace.getLeavesOfType?.("markdown") ?? [];
+    for (let i = leaves.length - 1; i >= 0; i -= 1) {
+      const view = leaves[i]?.view;
+      if (view && view.editor) return view;
+    }
+    return null;
+  }
   async checkSelectedProduct() {
+    this.captureSourceView();
     const view = this.app.workspace.getActiveViewOfType(import_obsidian.MarkdownView);
     const selected = view?.editor?.getSelection?.() ?? "";
     if (String(selected).trim()) return this.checkSingleProduct(selected);
@@ -1912,6 +2070,7 @@ var ProductRecallCheckPlugin = class extends import_obsidian.Plugin {
   }
   // Free: one product, by name, model or UPC.
   async checkSingleProduct(raw) {
+    this.captureSourceView();
     const product = firstProductLine(raw);
     if (!product) {
       new import_obsidian.Notice("Type a product name, model or UPC to check.");
@@ -2041,12 +2200,19 @@ var ProductRecallCheckPlugin = class extends import_obsidian.Plugin {
     }
   }
   insertCallout(result) {
-    const view = this.app.workspace.getActiveViewOfType(import_obsidian.MarkdownView);
+    const view = this.findInsertionView();
     if (!view || !view.editor) {
       new import_obsidian.Notice("Open a note and place the cursor where the callout should go, then press Insert callout again.");
       return false;
     }
-    view.editor.replaceSelection(buildCallout(result));
+    const callout = buildCallout(result);
+    const around = textAroundCursor(view.editor);
+    const text = around ? wrapCallout(callout, around.before, around.after) : `
+
+${callout}
+
+`;
+    view.editor.replaceSelection(text);
     new import_obsidian.Notice("Recall callout inserted.");
     return true;
   }

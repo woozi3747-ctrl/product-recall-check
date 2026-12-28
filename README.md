@@ -2,7 +2,7 @@
 
 Check the products in your notes against official U.S. recall lists — without sending your product names anywhere.
 
-Keep a stock list, a resale list or a supplier sheet in your Obsidian vault? This plugin downloads public recall lists from the U.S. Consumer Product Safety Commission (CPSC) and openFDA (food and drug recalls), matches them against the products you keep in your vault entirely on your device, and writes the answer into your note or shows it in a sidebar table. Your product names never leave your computer or phone; only the public recall lists are downloaded, and a slim copy of the lists (about 2.4 MB) is kept on your device so repeat checks within a few hours do not download them again.
+Keep a stock list, a resale list or a supplier sheet in your Obsidian vault? This plugin downloads public recall lists from the U.S. Consumer Product Safety Commission (CPSC) and openFDA (food and drug recalls), matches them against the products you keep in your vault entirely on your device, and writes the answer into your note or shows it in a sidebar table. Your product names never leave your computer or phone; only the public recall lists are downloaded, and a slim copy of the lists (about 2.5 MB) is kept on your device so repeat checks within a few hours do not download them again.
 
 Checks cover recalls from the last 12 months. A "no match" result means no matching recall from the last 12 months was found in the CPSC and openFDA lists checked — it does not show that a product is safe, and older recalls are not covered. Always confirm with the official notice linked in the results.
 
@@ -32,12 +32,13 @@ Try the free check in your own vault before you buy.
 - **Telemetry:** none.
 - **Source code:** Closed source (compiled bundle only; proprietary license). Source review inquiries can be opened via GitHub Issues.
 - **License:** proprietary, all rights reserved (SignalData Lab). See the LICENSE file.
-- **Cache:** a slim copy of the downloaded lists (about 2.4 MB) is kept on this device, outside your vault and not synced: for up to 6 hours on desktop and 24 hours on mobile. You can clear it in the settings.
+- **Cache:** a slim copy of the downloaded lists (about 2.5 MB) is kept on this device, outside your vault and not synced: for up to 6 hours on desktop and 24 hours on mobile. You can clear it in the settings.
 
 ## How a check works
 
 - The plugin downloads the official CPSC and FDA recall lists for the last 365 days and matches each product on your device by name, brand, model or UPC.
 - Only the lists are downloaded; the search runs locally, so a product name never leaves your vault.
+- The search is by text across the product name and description, brand, manufacturer, importer, distributor and FDA drug label names. A product found only in an importer, distributor or drug label name is shown as a **possible match**, not a confirmed match. If the brand you named is the brand or maker on a drug label, or in an importer or distributor name, it counts as a match.
 - If a list cannot be read, the product is shown as **Not checked**, never as "no match".
 - Results only count recalls of the brand you named; recalls of other brands are left out and said so.
 
@@ -45,6 +46,7 @@ Try the free check in your own vault before you buy.
 
 - "No match" does not show that a product is safe. It means that no recall with these words was found in the period and lists named in the answer.
 - A match is by text. Compare brand, model, dates and lot codes with the official notice before you act.
+- The lists are in English, so enter the English product name. A name in another alphabet is shown as "Not checked".
 - Use short names. "Dresser" finds recalls that a full shop title misses.
 - Few consumer product recalls list a UPC (15 of 576 in the 12 months to December 2026), so search by name and brand too.
 - Not covered: vehicle recalls (NHTSA), meat, poultry and egg products. Recalls older than 12 months are not checked.

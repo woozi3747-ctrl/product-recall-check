@@ -27,14 +27,26 @@
   font-weight: 600;
 }
 
+/* Status badges: text on a transparent background. In the light theme (the default) the
+   colours below read at 6.54:1 (Match) and 5.08:1 (No match) against white, above 4.5:1.
+   The dark theme keeps Obsidian's own error/success colours (4.94:1 and 8.44:1). */
 .prc-status-match,
 .prc-status-possible_match {
-  background: var(--background-modifier-error, var(--background-secondary));
-  color: var(--text-error);
+  background: transparent;
+  color: #b3261e;
 }
 
 .prc-status-no_match {
-  background: var(--background-modifier-success, var(--background-secondary));
+  background: transparent;
+  color: #157f3c;
+}
+
+.theme-dark .prc-status-match,
+.theme-dark .prc-status-possible_match {
+  color: var(--text-error);
+}
+
+.theme-dark .prc-status-no_match {
   color: var(--text-success);
 }
 
@@ -142,9 +154,15 @@ a.prc-link:hover {
   outline: none;
 }
 
+.prc-table-wrap {
+  overflow-x: auto;
+  margin: 8px 0;
+}
+
 .prc-table {
   width: 100%;
-  margin: 8px 0;
+  min-width: 560px;
+  margin: 0;
   border-collapse: collapse;
   font-size: var(--font-ui-small);
 }
@@ -170,13 +188,19 @@ a.prc-link:hover {
   background: transparent;
 }
 
-.prc-table .prc-status-match,
-.prc-table .prc-status-possible_match {
-  color: var(--text-error);
+.prc-table th.prc-status {
+  display: table-cell;
+  margin: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-muted);
 }
 
-.prc-table .prc-status-no_match {
-  color: var(--text-success);
+/* The Result column never wraps: in the default 300px sidebar "Match" stays on one line and
+   the table scrolls sideways inside .prc-table-wrap. */
+.prc-table td.prc-status,
+.prc-table th.prc-status {
+  white-space: nowrap;
 }
 
 .prc-new-badge {
