@@ -15,7 +15,7 @@ Checks cover recalls from the last 12 months. A "no match" result means no match
 
 ## Pro: $12, one payment
 
-> Note: Pro license checkout is launching soon; all Free features work now.
+> Note: Pro license checkout is opening soon (store review in progress); all Free features work now.
 
 - **Check product table in current note (Pro)**: check a whole product table in one go. The table needs a column called name, brand, model or UPC.
 - Get the answer below the table. The next check replaces it.
@@ -26,7 +26,7 @@ Try the free check in your own vault before you buy.
 
 ## What you should know first
 
-- **Payment:** the Pro features need a license key, sold through Polar for $12. The free check needs no payment.
+- **Payment:** the Pro features need a license key, sold through Polar for $12. Checkout is opening soon (store review in progress); the license key field and verification are already built in. The free check needs no payment.
 - **Account:** none. No API key either.
 - **Network use:** the plugin downloads the recall lists from `www.saferproducts.gov` (CPSC) and `api.fda.gov` (FDA) and compares them on your device. **Your product names, UPCs and notes are not sent anywhere.** With Pro, your license key is sent to `api.polar.sh` only when you press Verify, or when you turn on automatic re-checking. Nothing is downloaded when the plugin loads.
 - **Telemetry:** none.

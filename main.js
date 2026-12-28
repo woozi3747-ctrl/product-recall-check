@@ -1654,8 +1654,8 @@ function renderResultsTo(container, results, changes = null) {
 
 // src/main.js
 var VIEW_TYPE = "product-recall-check-view";
-var POLAR_ORGANIZATION_ID = "REPLACE_WITH_POLAR_ORGANIZATION_ID";
-var POLAR_BENEFIT_ID = "REPLACE_WITH_POLAR_BENEFIT_ID";
+var POLAR_ORGANIZATION_ID = "b5360dc5-21de-4c78-89c8-30ce9f2c13d1";
+var POLAR_BENEFIT_ID = "d0ab9a4c-6f7d-4463-a49c-ef7488fb4a45";
 var GRACE_DAYS = 14;
 var GRACE_MS = GRACE_DAYS * 24 * 60 * 60 * 1e3;
 var LICENSE_RECHECK_MS = 24 * 60 * 60 * 1e3;
