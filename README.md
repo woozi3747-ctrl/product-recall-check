@@ -15,7 +15,7 @@ Checks cover recalls from the last 12 months. A "no match" result means no match
 
 ## Pro: $12, one payment
 
-> Note: Pro license checkout is opening soon (store review in progress); all Free features work now.
+> Buy Pro at https://buy.polar.sh/polar_cl_plBFTbsO85uwBj34BWSl37xtD5rTUtPBEvDSu12gtqp — $12 USD, one-time payment, no subscription. Polar is the merchant of record. All Free features stay free.
 
 - **Check product table in current note (Pro)**: check a whole product table in one go. The table needs a column called name, brand, model or UPC.
 - Get the answer below the table. The next check replaces it.
@@ -26,7 +26,7 @@ Try the free check in your own vault before you buy.
 
 ## What you should know first
 
-- **Payment:** the Pro features need a license key, sold through Polar for $12. Checkout is opening soon (store review in progress); the license key field and verification are already built in. The free check needs no payment.
+- **Payment:** the Pro features need a license key, sold through Polar for $12 USD as a one-time payment (no subscription; Polar Software, Inc. is the merchant of record). Buy at https://buy.polar.sh/polar_cl_plBFTbsO85uwBj34BWSl37xtD5rTUtPBEvDSu12gtqp. The free check needs no payment.
 - **Account:** none. No API key either.
 - **Network use:** the plugin downloads the recall lists from `www.saferproducts.gov` (CPSC) and `api.fda.gov` (FDA) and compares them on your device. **Your product names, UPCs and notes are not sent anywhere.** With Pro, your license key is sent to `api.polar.sh` only when you press Verify, or when you turn on automatic re-checking. Nothing is downloaded when the plugin loads.
 - **Telemetry:** none.
@@ -44,6 +44,7 @@ Try the free check in your own vault before you buy.
 - When a recall writes a name another way ("bedrails" / "Bed Rails"), has the brand and the product written apart ("J. Crew" and "Sweaters"), or writes a company with another legal form or country, the result shows a note saying so: in the result window, the sidebar, the inserted callout and below the table in the note. For another legal form or country the note reads: "The same name with another legal form or country, so it can be another company."
 - A company with two names ("Oakmere, Inc. d.b.a. Fernway Labs") is found by each name, and a legal form glued to the name ("Shandong Ling Xian Food CoLTD", "NorthStar RxLLC") is read. Before 0.1.8 such a company name was not found.
 - Two names of one company ("dba", "d/b/a", "d.b.a." and "doing business as") are both read, with or without a product after them: "Goplus Corporation dba Costway" and "Oakmere Inc dba Fernway lamp" are found, and a product that the recall does not name is left out ("Oakmere Inc dba Fernway kettle" does not show Fernway lamps). The second name also counts in a brand column ("high chair" next to brand "Goplus Corporation dba Costway"). Before 0.1.9 "dba" without dots was taken as part of the first name, and a product put after "d.b.a." in one box was ignored.
+- A product table row that has only a SKU and no name, brand, model or UPC is shown as **Not checked**, and the other rows are still checked. Before 0.1.10 such a row could stop the whole table check.
 - FDA recalls that carry no recall number (the FDA data writes N/A) are treated as recalls without a number: two of them are not merged into one, a new one is reported as new, and it has no link. Before 0.1.6 one of two N/A recalls in a list could be dropped, a new one was not reported and its link was empty.
 - A product name of seven words or more that finds no match is shown as **Not checked**, and its row is still remembered, so the first recall that later appears for it is reported as new. Before 0.1.7 such a row left no state and its first recall was not reported.
 - The shared recall engine also reads FDA medical device recalls. With a device list, a barcode next to a recall that lists a very long string of serial numbers no longer ends the check with an error. This plugin's own checks use the CPSC and FDA food and drug lists.

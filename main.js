@@ -27,6 +27,7 @@ __export(main_exports, {
   LIST_MINUTES_MOBILE: () => LIST_MINUTES_MOBILE,
   LIST_STORAGE_NAME: () => LIST_STORAGE_NAME,
   POLAR_BENEFIT_ID: () => POLAR_BENEFIT_ID,
+  POLAR_CHECKOUT_URL: () => POLAR_CHECKOUT_URL,
   POLAR_ORGANIZATION_ID: () => POLAR_ORGANIZATION_ID,
   ProductInputModal: () => ProductInputModal,
   ProductRecallCheckSettingTab: () => ProductRecallCheckSettingTab,
@@ -1169,7 +1170,7 @@ function readProduct(raw) {
     if (ok) out.upc = ok;
     else warnings.push(problem);
   }
-  if (!out.name && !out.model && !out.upc && !out.brand) return id(out) ? { ...out, warnings, empty: true } : null;
+  if (!out.name && !out.model && !out.upc && !out.brand) return id(out) ? { ...out, others: [], warnings, empty: true } : null;
   out.company = out.brand ? companyOf(out.brand) : null;
   out.others = out.brand ? otherCompanies(out.brand) : [];
   out.two = out.name && !out.brand ? alias(out.name) : null;
@@ -2266,6 +2267,7 @@ function renderResultsTo(container, results, changes = null) {
 var VIEW_TYPE = "product-recall-check-view";
 var POLAR_ORGANIZATION_ID = "b5360dc5-21de-4c78-89c8-30ce9f2c13d1";
 var POLAR_BENEFIT_ID = "d0ab9a4c-6f7d-4463-a49c-ef7488fb4a45";
+var POLAR_CHECKOUT_URL = "https://buy.polar.sh/polar_cl_plBFTbsO85uwBj34BWSl37xtD5rTUtPBEvDSu12gtqp";
 var GRACE_DAYS = 14;
 var GRACE_MS = GRACE_DAYS * 24 * 60 * 60 * 1e3;
 var LICENSE_RECHECK_MS = 24 * 60 * 60 * 1e3;
@@ -2459,7 +2461,15 @@ var ProductRecallCheckSettingTab = class extends import_obsidian.PluginSettingTa
       return h;
     };
     heading("Pro license");
-    new import_obsidian.Setting(containerEl).setName("Polar license key").setDesc("The key from your Polar purchase receipt (Product Recall Check Pro, $12 one payment). It is stored in this vault's plugin data only.").addText((text) => text.setPlaceholder("Enter your license key").setValue(this.plugin.data.settings.licenseKey).onChange(async (value) => {
+    const buy = new import_obsidian.Setting(containerEl).setName("Buy Product Recall Check Pro \u2014 $12 one-time").setDesc("One-time payment of $12 USD, no subscription. Polar is the merchant of record. The free features stay free.");
+    const buyLink = doc.createElement("a");
+    buyLink.href = POLAR_CHECKOUT_URL;
+    buyLink.textContent = "Buy via Polar";
+    buyLink.setAttribute("target", "_blank");
+    buyLink.setAttribute("rel", "noopener noreferrer");
+    buyLink.className = "prc-buy-link";
+    buy.controlEl.appendChild(buyLink);
+    new import_obsidian.Setting(containerEl).setName("Polar license key").setDesc("The key from your Polar purchase receipt (Product Recall Check Pro, $12 one-time, no subscription; Polar is the merchant of record). It is stored in this vault's plugin data only.").addText((text) => text.setPlaceholder("Enter your license key").setValue(this.plugin.data.settings.licenseKey).onChange(async (value) => {
       this.plugin.data.settings.licenseKey = String(value ?? "").trim();
       await this.plugin.save();
     }));

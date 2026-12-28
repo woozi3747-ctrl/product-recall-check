@@ -232,3 +232,13 @@ a.prc-link:hover {
   font-size: var(--font-ui-smaller);
   line-height: 1.45;
 }
+
+.prc-buy-link {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: var(--radius-s, 4px);
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  font-weight: 600;
+  text-decoration: none;
+}
