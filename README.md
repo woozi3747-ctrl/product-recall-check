@@ -15,7 +15,7 @@ Checks cover recalls from the last 12 months. A "no match" result means no match
 
 ## Pro: $12, one payment
 
-> Buy Pro at https://buy.polar.sh/polar_cl_plBFTbsO85uwBj34BWSl37xtD5rTUtPBEvDSu12gtqp — $12 USD, one-time payment, no subscription. Polar is the merchant of record. All Free features stay free.
+> Buy Pro at https://buy.polar.sh/polar_cl_plBFTbsO85uwBj34BWSl37xtD5rTUtPBEvDSu12gtqp — $12 USD, one-time payment, no subscription. Polar is the merchant of record. All Free features stay free. 14-day refund, no reason needed; license and refund terms: https://signaldata-lab.pages.dev/terms
 
 - **Check product table in current note (Pro)**: check a whole product table in one go. The table needs a column called name, brand, model or UPC.
 - Get the answer below the table. The next check replaces it.
@@ -26,9 +26,10 @@ Try the free check in your own vault before you buy.
 
 ## What you should know first
 
-- **Payment:** the Pro features need a license key, sold through Polar for $12 USD as a one-time payment (no subscription; Polar Software, Inc. is the merchant of record). Buy at https://buy.polar.sh/polar_cl_plBFTbsO85uwBj34BWSl37xtD5rTUtPBEvDSu12gtqp. The free check needs no payment.
+- **Payment:** the Pro features need a license key, sold through Polar for $12 USD as a one-time payment (no subscription; Polar Software, Inc. is the merchant of record). Buy at https://buy.polar.sh/polar_cl_plBFTbsO85uwBj34BWSl37xtD5rTUtPBEvDSu12gtqp — the free check needs no payment.
+- **Refund within 14 days, no reason needed.** Reply to your order confirmation email within 14 days of buying. You get the full amount back, including tax, on the card or account you paid with. The key then stops working, the free check stays, and the answers already in your notes stay. License and refund terms: https://signaldata-lab.pages.dev/terms
 - **Account:** none. No API key either.
-- **Network use:** the plugin downloads the recall lists from `www.saferproducts.gov` (CPSC) and `api.fda.gov` (FDA) and compares them on your device. **Your product names, UPCs and notes are not sent anywhere.** With Pro, your license key is sent to `api.polar.sh` only when you press Verify, or when you turn on automatic re-checking. Nothing is downloaded when the plugin loads.
+- **Network use:** the plugin downloads the recall lists from `www.saferproducts.gov` (CPSC) and `api.fda.gov` (FDA) and compares them on your device. **Your product names, UPCs and notes are not sent anywhere.** With Pro, your license key is sent to `api.polar.sh` when you press Verify, each time you run the Pro table check, and about once a day while automatic re-checking is on. Nothing is downloaded when the plugin loads.
 - **Telemetry:** none.
 - **Source code:** Closed source (compiled bundle only; proprietary license). Source review inquiries can be opened via GitHub Issues.
 - **License:** proprietary, all rights reserved (SignalData Lab). See the LICENSE file.
