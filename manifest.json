@@ -1,7 +1,7 @@
 {
   "id": "product-recall-check",
   "name": "Product Recall Check",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "minAppVersion": "1.5.0",
   "description": "Check the products in your notes against official U.S. recall lists from the CPSC and FDA.",
   "author": "SignalData Lab",

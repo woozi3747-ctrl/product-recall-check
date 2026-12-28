@@ -49,9 +49,10 @@ Try the free check in your own vault before you buy.
 - A match is by text. Compare brand, model, dates and lot codes with the official notice before you act.
 - The lists are in English, so enter the English product name. A name in another alphabet is shown as "Not checked".
 - Use short names. "Dresser" finds recalls that a full shop title misses.
-- Brand and product may stand in one box: "J. Crew sweater" also finds a recall that says "J. Crew" and "Sweaters" apart from each other. This is always a **possible match**, never a confirmed match, and the result says so. Put the brand first ("brand first"): "J. Crew sweater" works, but a name with other words in it, such as a color or a size, can still be missed.
+- Brand and product may stand in one box: "J. Crew sweater" also finds a recall that says "J. Crew" and "Sweaters" in different places. This is always a **possible match**, never a confirmed match, and the result says so. The brand may also come last ("sweater J Crew", "sweater by J Crew", "sweater JCrew"); this is always a possible match too. For food this works only when the record marks the brand, for example on the label or as the name of the company, so put the brand first there: "cheese Great Value" is not found, while "Great Value cheese" is. A name with other words in it, such as a color or a size ("J. Crew blue wool sweater"), can still be missed.
+- With a brand column, the brand may stand in the name again: "J. Crew sweater" next to the brand "J. Crew" gets the answer of "sweater". When the brand is taken out, a name of six words or fewer is still checked.
 - Dots, spaces and hyphens may differ: "bedrails" also finds "Bed Rails", and "JCrew" also finds "J. Crew". The result then shows how the recall writes the name. Typing errors are not corrected.
-- Known gap: the other order does not work yet. With the product first and the brand last ("sweater JCrew"), the check answers "No match" even when a recall exists.
+- With the brand last, two-letter brands ("dryer GE", "RH") and brands made only of everyday words ("lamp American Play") are not found. Put the brand first ("GE dryer") instead.
 - Few consumer product recalls list a UPC (15 of 576 in the 12 months to December 2026), so search by name and brand too.
 - Not covered: vehicle recalls (NHTSA), meat, poultry and egg products. Recalls older than 12 months are not checked.
 - FDA lists are updated weekly. Do not use this plugin for emergency alerts or to track whether a recall has ended. It is not medical or legal advice.
