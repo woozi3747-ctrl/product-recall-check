@@ -1722,7 +1722,7 @@ function headline(r) {
 var NEW_SHOWN = 5;
 var WRITINGS_SHOWN = 3;
 var named = (list6) => list6.map((c) => `${safe(c.product, 60)} (${c.recalls.slice(0, NEW_SHOWN).map(link2).join(", ")}${c.recalls.length > NEW_SHOWN ? ` and ${c.recalls.length - NEW_SHOWN} more` : ""})`).join("; ");
-function renderBlock(results, { checkedOn, changes = null, added = [] } = {}) {
+function renderBlock(results, { checkedOn, changes = null, added = [], tables = 1 } = {}) {
   const list6 = results.filter((r) => ["match", "possible_match"].includes(r.status));
   const others = results.filter((r) => r.status === "other_brand").length;
   const quiet = results.filter((r) => r.status === "no_match").length + others;
@@ -1749,6 +1749,7 @@ function renderBlock(results, { checkedOn, changes = null, added = [] } = {}) {
   if (missed.length) out.push(`**Not checked:** ${missed.map((r) => safe(r.name ?? r.model ?? r.upc ?? r.id ?? `row ${r.position}`, 60)).join(", ")}. This does not mean that there is no recall.${missed.some((r) => r.warnings?.some((w) => w.startsWith(NOT_ENGLISH))) ? " The U.S. lists are in English: use the English product name." : ""}`, "");
   if (changes) out.push(changes.length ? `New since the last check: ${named(changes)}.` : "Nothing new since the last check.", "");
   if (added.length) out.push(`Also found now, because this version finds more than the last one: ${named(added)}.`, "");
+  if (tables > 1) out.push(`**This note has ${tables} tables with a product column. Only the first one was checked.** Move the other tables to notes of their own to check them.`, "");
   out.push(`Searched ${searchedFrom} to ${searchedTo} in: ${sourcesChecked.join(", ") || "no source"}. A match is by text: compare brand, model and dates with the notice. "No match" does not show that a product is safe. Not for emergency alerts.`, "", CLOSE);
   return out.join("\n");
 }
@@ -1964,7 +1965,7 @@ async function checkNote(text, { tableNumber = 0, before = null, input = {}, ...
   if (!table.rows.length) throw new Error("The product table has no rows.");
   const { results, summary } = await run2({ maxRecallsPerProduct: 1e5, ...input, productTable: toSheet(table) }, options);
   const { changes, added, state, first } = compare(results, before);
-  const block = renderBlock(results, { changes: first ? null : changes, added });
+  const block = renderBlock(results, { changes: first ? null : changes, added, tables: tables.filter((t) => t.rows.length).length });
   return { text: writeBelow(text, table, block), block, results, summary, state, changes, added };
 }
 
@@ -2197,7 +2198,7 @@ function renderResultsTo(container, results, changes = null) {
   for (const c of Array.isArray(changes) ? changes : []) {
     const key = String(c?.product ?? "");
     const set = freshByName.get(key) ?? /* @__PURE__ */ new Set();
-    for (const rec of c?.recalls ?? []) set.add(String(rec?.recallNumber ?? ""));
+    for (const rec of c?.recalls ?? []) set.add(String(rec?.recallNumber ?? `${rec?.date} ${rec?.title}`));
     freshByName.set(key, set);
   }
   const table = make(doc, "table", "prc-table");
@@ -2214,7 +2215,8 @@ function renderResultsTo(container, results, changes = null) {
     const name = displayName(r);
     const fresh = freshByName.get(String(r?.name ?? r?.model ?? r?.upc ?? r?.brand ?? "")) ?? null;
     const nameCell = make(doc, "td", "prc-cell-name", name);
-    if (fresh && fresh.size) {
+    const isNew = (x) => Boolean(fresh) && x?.match !== "other_brand" && fresh.has(String(x?.recallNumber ?? `${x?.date} ${x?.title}`));
+    if ((Array.isArray(r?.recalls) ? r.recalls : []).some(isNew)) {
       nameCell.insertBefore(make(doc, "span", "prc-new-badge", "[NEW]"), nameCell.firstChild);
     }
     tr.appendChild(nameCell);
@@ -2225,7 +2227,7 @@ function renderResultsTo(container, results, changes = null) {
     if (otherBrandExcluded(r)) anyOtherBrand = true;
     const td = make(doc, "td", "prc-cell-recall");
     if (top) {
-      const isFresh = fresh && fresh.has(String(top?.recallNumber ?? ""));
+      const isFresh = isNew(top);
       if (isFresh) td.appendChild(make(doc, "span", "prc-new-badge", "[NEW]"));
       appendLinkOrText(td, top?.url, String(top?.recallNumber ?? "record"));
       td.appendChild(doc.createTextNode(`: ${plainRecallTitle(top)}`));
@@ -2331,7 +2333,8 @@ function normalizeData(raw) {
       lastValidAt: Number.isFinite(license.lastValidAt) ? license.lastValidAt : 0,
       lastCheckedAt: Number.isFinite(license.lastCheckedAt) ? license.lastCheckedAt : 0
     },
-    notes
+    notes,
+    lastAutoAt: Number.isFinite(data.lastAutoAt) ? data.lastAutoAt : 0
   };
 }
 function licenseState(data, now = Date.now()) {
@@ -2477,7 +2480,7 @@ var ProductRecallCheckSettingTab = class extends import_obsidian.PluginSettingTa
       await this.plugin.verifyLicenseKey();
       this.display();
     }));
-    new import_obsidian.Setting(containerEl).setName("Re-check saved notes automatically").setDesc("Off by default, and no request is made until you turn it on. When on, the plugin re-checks notes that were already checked, at most once an hour, and only while Obsidian is open.").addToggle((toggle) => toggle.setValue(this.plugin.data.settings.autoRecheck).onChange(async (value) => {
+    new import_obsidian.Setting(containerEl).setName("Re-check saved notes automatically").setDesc("Off by default, and no request is made until you turn it on. When on, the plugin re-checks notes that were already checked, at most once an hour, and only while Obsidian is open. A new recall stays marked as new in the note until you run the table check yourself. A note that is open in a tab is not changed; you get a message instead.").addToggle((toggle) => toggle.setValue(this.plugin.data.settings.autoRecheck).onChange(async (value) => {
       this.plugin.data.settings.autoRecheck = value === true;
       await this.plugin.save();
       this.plugin.configureAutoRecheck();
@@ -2546,6 +2549,11 @@ var ProductRecallCheckPlugin = class extends import_obsidian.Plugin {
         }
       }));
     }
+    if (typeof this.app.vault?.on === "function") {
+      this.registerEvent(this.app.vault.on("rename", (file, oldPath) => {
+        void this.moveNoteState(oldPath, file.path);
+      }));
+    }
     this.configureAutoRecheck();
   }
   onunload() {
@@ -2570,8 +2578,9 @@ var ProductRecallCheckPlugin = class extends import_obsidian.Plugin {
     }
     if (this.data.settings.autoRecheck) {
       this.autoTimer = window.setInterval(() => {
+        if (Math.abs(Date.now() - (this.data.lastAutoAt ?? 0)) < AUTO_RECHECK_MINUTES * 60 * 1e3) return;
         this.runAutoRecheck();
-      }, AUTO_RECHECK_MINUTES * 60 * 1e3);
+      }, 5 * 60 * 1e3);
       this.registerInterval(this.autoTimer);
     }
   }
@@ -2775,49 +2784,59 @@ var ProductRecallCheckPlugin = class extends import_obsidian.Plugin {
     if (!this.data.settings.autoRecheck || this.autoRunning) return;
     this.autoRunning = true;
     try {
+      this.data.lastAutoAt = Date.now();
+      await this.save();
       if (Date.now() - (this.data.license.lastCheckedAt ?? 0) > LICENSE_RECHECK_MS) {
         await this.verifyLicenseKey();
       }
       const state = this.licenseState();
       if (state === "invalid" || state === "locked") return;
       for (const path of Object.keys(this.data.notes ?? {})) {
-        if (this.isFileOpenInEditor(path)) continue;
         const file = this.app.vault.getAbstractFileByPath?.(path) ?? null;
         if (!file) continue;
+        const before = this.data.notes[path];
         let startText;
-        try {
-          startText = await this.app.vault.read(file);
-        } catch {
-          continue;
-        }
         let result;
-        try {
-          result = await checkNote(startText, {
-            before: this.data.notes[path],
-            fetch: this.fetchImpl,
-            now: Date.now(),
-            timeoutMs: FETCH_TIMEOUT_MS
-          });
-        } catch {
-          continue;
-        }
         let currentText;
         try {
+          startText = await this.app.vault.read(file);
+          result = await checkNote(startText, { before, fetch: this.fetchImpl, now: Date.now(), timeoutMs: FETCH_TIMEOUT_MS });
           currentText = await this.app.vault.read(file);
         } catch {
           continue;
         }
-        if (currentText !== startText) continue;
-        await this.app.vault.modify(file, result.text);
-        this.data.notes[path] = result.state;
+        if (currentText !== startText || this.data.notes[path] !== before) continue;
+        if (result.results.some((r) => r.sourcesNotChecked?.length)) continue;
+        const open = this.isFileOpenInEditor(path);
+        if (!open && result.text !== startText) await this.app.vault.modify(file, result.text);
+        const told = new Set(before["#told"] ?? []);
+        const idOfNew = (c, r) => JSON.stringify([c.product, r.source, r.recallNumber ?? [r.date, r.title]]);
+        const fresh = result.changes.filter((c) => c.recalls.some((r) => !told.has(idOfNew(c, r))));
+        for (const c of fresh) for (const r of c.recalls) told.add(idOfNew(c, r));
+        this.data.notes[path] = { ...result.state, ...before, ...told.size ? { "#told": [...told] } : {} };
         await this.save();
-        if (result.changes?.length) {
-          new import_obsidian.Notice(`Product Recall Check: ${result.changes.length} product(s) with new recalls in ${path}.`);
+        if (fresh.length) {
+          this.lastResults = result.results;
+          this.lastChanges = result.changes;
+          this.refreshView();
+          new import_obsidian.Notice(`Product Recall Check: ${fresh.length} product(s) with new recalls in ${path}.${open ? " The note is open, so it was not changed. Run the table check to write the answer." : ""}`, 0);
         }
       }
     } finally {
       this.autoRunning = false;
     }
+  }
+  // The last answer of a note is kept under its path. Follow the note when it or its folder is renamed.
+  async moveNoteState(from, to) {
+    const notes = this.data.notes ?? {};
+    let moved = false;
+    for (const path of Object.keys(notes)) {
+      if (path !== from && !path.startsWith(`${from}/`)) continue;
+      notes[to + path.slice(from.length)] = notes[path];
+      delete notes[path];
+      moved = true;
+    }
+    if (moved) await this.save();
   }
   insertCallout(result) {
     const view = this.findInsertionView();

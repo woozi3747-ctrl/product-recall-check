@@ -17,10 +17,10 @@ Checks cover recalls from the last 12 months. A "no match" result means no match
 
 > Buy Pro at https://buy.polar.sh/polar_cl_plBFTbsO85uwBj34BWSl37xtD5rTUtPBEvDSu12gtqp — $12 USD, one-time payment, no subscription. Polar is the merchant of record. All Free features stay free. 14-day refund, no reason needed; license and refund terms: https://signaldata-lab.pages.dev/terms
 
-- **Check product table in current note (Pro)**: check a whole product table in one go. The table needs a column called name, brand, model or UPC.
+- **Check product table in current note (Pro)**: check a whole product table in one go. The table needs a column called name, brand, model or UPC. One table per note: when a note has more, the first one is checked and the answer says so.
 - Get the answer below the table. The next check replaces it.
-- See what is new since the last check: new recalls are named in the note and marked `[NEW]` in the sidebar.
-- Repeat the check on a schedule while Obsidian is open (off by default; you turn it on in the settings and can turn it off again).
+- See what is new since you last ran the check: new recalls are named in the note and marked `[NEW]` in the sidebar. An automatic check does not clear this. It stays until you run the check yourself.
+- Repeat the check about once an hour while Obsidian is open (off by default; you turn it on in the settings and can turn it off again). A new recall brings a message that stays until you click it. A note that is open in a tab is not changed, and a renamed note keeps its history.
 
 Try the free check in your own vault before you buy.
 
@@ -40,7 +40,7 @@ Try the free check in your own vault before you buy.
 - The plugin downloads the official CPSC and FDA recall lists for the last 365 days and matches each product on your device by name, brand, model or UPC.
 - Only the lists are downloaded; the search runs locally, so a product name never leaves your vault.
 - The search is by text across the product name and description, brand, manufacturer, importer, distributor and FDA drug label names. A product found only in an importer, distributor or drug label name is shown as a **possible match**, not a confirmed match. If the brand you named is the brand or maker on a drug label, or in an importer or distributor name, it counts as a match.
-- If a list cannot be read, the product is shown as **Not checked**, never as "no match".
+- If a list cannot be read, the product is shown as **Not checked**, never as "no match". An automatic check then leaves the last answer in your note and tries again about an hour later.
 - Results only count recalls of the brand you named; recalls of other brands are left out and said so.
 - When a recall writes a name another way ("bedrails" / "Bed Rails"), has the brand and the product written apart ("J. Crew" and "Sweaters"), or writes a company with another legal form or country, the result shows a note saying so: in the result window, the sidebar, the inserted callout and below the table in the note. For another legal form or country the note reads: "The same name with another legal form or country, so it can be another company."
 - A company with two names ("Oakmere, Inc. d.b.a. Fernway Labs") is found by each name, and a legal form glued to the name ("Shandong Ling Xian Food CoLTD", "NorthStar RxLLC") is read. Before 0.1.8 such a company name was not found.
