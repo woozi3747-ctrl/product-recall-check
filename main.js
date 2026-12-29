@@ -2469,7 +2469,7 @@ var ProductRecallCheckSettingTab = class extends import_obsidian.PluginSettingTa
     buyLink.setAttribute("rel", "noopener noreferrer");
     buyLink.className = "prc-buy-link";
     buy.controlEl.appendChild(buyLink);
-    new import_obsidian.Setting(containerEl).setName("Polar license key").setDesc("The key from your Polar purchase receipt (Product Recall Check Pro, $12 one-time, no subscription; Polar is the merchant of record). It is stored in this vault's plugin data only.").addText((text) => text.setPlaceholder("Enter your license key").setValue(this.plugin.data.settings.licenseKey).onChange(async (value) => {
+    new import_obsidian.Setting(containerEl).setName("Polar license key").setDesc("The key from your Polar customer portal (Product Recall Check Pro, $12 one-time, no subscription; Polar is the merchant of record). It is stored in this vault's plugin data (data.json). Remove it before you share or publish the whole vault folder.").addText((text) => text.setPlaceholder("Enter your license key").setValue(this.plugin.data.settings.licenseKey).onChange(async (value) => {
       this.plugin.data.settings.licenseKey = String(value ?? "").trim();
       await this.plugin.save();
     }));
@@ -2490,7 +2490,7 @@ var ProductRecallCheckSettingTab = class extends import_obsidian.PluginSettingTa
     const info = doc.createElement("div");
     info.className = "prc-settings-info";
     const lines = [
-      "Network: the plugin downloads recall lists from www.saferproducts.gov (CPSC) and api.fda.gov (FDA) and matches them on this device. A slim copy of the lists is stored on this device only, outside the vault; product names, UPCs and notes are not sent anywhere and are not stored. With Pro, the license key is sent to api.polar.sh only when you press Verify or when automatic re-checking is on. Nothing is downloaded when the plugin loads.",
+      "Network: the plugin downloads recall lists from www.saferproducts.gov (CPSC) and api.fda.gov (FDA) and matches them on this device. A slim copy of the lists is stored on this device only, outside the vault; product names, UPCs and notes are not sent anywhere and are not stored. With Pro, the license key is sent to api.polar.sh when you press Verify, each time you run the Pro table check, and about once a day while automatic re-checking is on. Nothing is downloaded when the plugin loads.",
       "No account, no telemetry.",
       'Disclaimer: "No match" does not show that a product is safe. A match is by text: compare brand, model, dates and lot codes with the official notice. Vehicles, meat, poultry and egg products are not covered. Not medical or legal advice. Not for emergency alerts.'
     ];
@@ -2607,7 +2607,7 @@ var ProductRecallCheckPlugin = class extends import_obsidian.Plugin {
     if (state === "grace") {
       return `License: the license server could not be reached. Pro stays unlocked for ${graceDaysLeft(this.data)} more day(s) (offline grace period).`;
     }
-    if (state === "invalid") return "License: the key was not accepted (404). Pro features are locked.";
+    if (state === "invalid") return "License: the key was not accepted. Check for a missing character, and that it is a key for Product Recall Check Pro. A refunded key no longer works. Pro features are locked; the free check still works.";
     if (lic.status === "unknown") return "License: could not be verified (network or server error). Pro is locked.";
     return "License: not verified. Enter your Polar license key and press Verify.";
   }
