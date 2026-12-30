@@ -1,9 +1,9 @@
 {
   "id": "product-recall-check",
   "name": "Product Recall Check",
-  "version": "0.1.12",
+  "version": "0.1.13",
   "minAppVersion": "1.5.0",
-  "description": "Check the products in your notes against official U.S. recall lists from the CPSC and FDA.",
+  "description": "Check the products in your notes against official U.S. recall lists from the CPSC and FDA. Free single check; Pro ($12, one-time) checks a whole product table.",
   "author": "SignalData Lab",
   "authorUrl": "https://signaldata-lab.pages.dev",
   "isDesktopOnly": false

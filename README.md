@@ -34,6 +34,7 @@ Try the free check in your own vault before you buy.
 - **Source code:** Closed source (compiled bundle only; proprietary license). Source review inquiries can be opened via GitHub Issues.
 - **License:** proprietary, all rights reserved (SignalData Lab). See the LICENSE file.
 - **Cache:** a slim copy of the downloaded lists (about 2.5 MB) is kept on this device, outside your vault and not synced: for up to 6 hours on desktop and 24 hours on mobile. You can clear it in the settings.
+- **Pro prompts:** the settings tab, the sidebar, the result window and the locked Pro command show a static link to buy Pro (the link above). Nothing for it is loaded from the internet.
 
 ## How a check works
 

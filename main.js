@@ -29,11 +29,19 @@ __export(main_exports, {
   POLAR_BENEFIT_ID: () => POLAR_BENEFIT_ID,
   POLAR_CHECKOUT_URL: () => POLAR_CHECKOUT_URL,
   POLAR_ORGANIZATION_ID: () => POLAR_ORGANIZATION_ID,
+  PRO_BUY_LABEL: () => PRO_BUY_LABEL,
+  PRO_HINT_MODAL: () => PRO_HINT_MODAL,
+  PRO_HINT_SIDEBAR_EMPTY: () => PRO_HINT_SIDEBAR_EMPTY,
+  PRO_HINT_SIDEBAR_RESULTS: () => PRO_HINT_SIDEBAR_RESULTS,
+  PRO_PRICE_LINE: () => PRO_PRICE_LINE,
+  PRO_UPSELL: () => PRO_UPSELL,
+  ProUpsellModal: () => ProUpsellModal,
   ProductInputModal: () => ProductInputModal,
   ProductRecallCheckSettingTab: () => ProductRecallCheckSettingTab,
   ProductResultModal: () => ProductResultModal,
   RecallResultsView: () => RecallResultsView,
   VIEW_TYPE: () => VIEW_TYPE,
+  appendBuyLink: () => appendBuyLink,
   buildCallout: () => buildCallout,
   createListCache: () => createListCache,
   default: () => ProductRecallCheckPlugin,
@@ -43,6 +51,7 @@ __export(main_exports, {
   listCacheMinutes: () => listCacheMinutes,
   listStorage: () => listStorage,
   normalizeData: () => normalizeData,
+  proHintLine: () => proHintLine,
   textAroundCursor: () => textAroundCursor
 });
 module.exports = __toCommonJS(main_exports);
@@ -2270,6 +2279,49 @@ var VIEW_TYPE = "product-recall-check-view";
 var POLAR_ORGANIZATION_ID = "b5360dc5-21de-4c78-89c8-30ce9f2c13d1";
 var POLAR_BENEFIT_ID = "d0ab9a4c-6f7d-4463-a49c-ef7488fb4a45";
 var POLAR_CHECKOUT_URL = "https://buy.polar.sh/polar_cl_plBFTbsO85uwBj34BWSl37xtD5rTUtPBEvDSu12gtqp";
+var PRO_BUY_LABEL = "Buy Pro \u2014 $12";
+var PRO_PRICE_LINE = "$12 USD, one-time payment, no subscription. Polar is the merchant of record. 14-day refund, no reason needed.";
+var PRO_UPSELL = {
+  noKey: {
+    lead: "Product Recall Check Pro is locked. Checking a whole product table in the current note is a Pro feature.",
+    detail: "Enter your license key in Settings \u2192 Product Recall Check, or buy Pro below. The free checks stay free."
+  },
+  invalid: {
+    lead: "Product Recall Check Pro is locked: the license key was not accepted.",
+    detail: "Check for a missing character, and that it is a key for Product Recall Check Pro. A refunded key no longer works. Enter the key again in Settings \u2192 Product Recall Check, or buy Pro below."
+  },
+  unknown: {
+    lead: "Product Recall Check Pro is locked: the license could not be verified.",
+    detail: "This is usually a network or server error. Try again later, or check your key in Settings \u2192 Product Recall Check. Need a key? Buy Pro below."
+  },
+  autoRecheck: {
+    lead: "Automatic re-check is a Pro feature.",
+    detail: "It runs only with a Polar license key. Add your key in Settings \u2192 Product Recall Check, or buy Pro below."
+  }
+};
+var PRO_HINT_MODAL = "Checking a whole product table? Product Recall Check Pro checks it in one run \u2014 $12 one-time.";
+var PRO_HINT_SIDEBAR_EMPTY = "Have a whole product table in a note? Product Recall Check Pro checks it in one run \u2014 $12 one-time.";
+var PRO_HINT_SIDEBAR_RESULTS = "Checking several products? Product Recall Check Pro checks a whole product table in the current note \u2014 $12 one-time.";
+function appendBuyLink(parent) {
+  if (!parent || typeof parent.appendChild !== "function") return null;
+  const doc = parent.ownerDocument ?? document;
+  parent.appendChild(doc.createTextNode(" "));
+  const link3 = doc.createElement("a");
+  link3.className = "prc-pro-link";
+  link3.setAttribute("href", POLAR_CHECKOUT_URL);
+  link3.setAttribute("target", "_blank");
+  link3.setAttribute("rel", "noopener noreferrer");
+  link3.textContent = PRO_BUY_LABEL;
+  parent.appendChild(link3);
+  return link3;
+}
+function proHintLine(doc, text, className = "prc-pro-hint") {
+  const p = doc.createElement("p");
+  p.className = className;
+  p.appendChild(doc.createTextNode(text));
+  appendBuyLink(p);
+  return p;
+}
 var GRACE_DAYS = 14;
 var GRACE_MS = GRACE_DAYS * 24 * 60 * 60 * 1e3;
 var LICENSE_RECHECK_MS = 24 * 60 * 60 * 1e3;
@@ -2418,6 +2470,59 @@ var ProductResultModal = class extends import_obsidian.Modal {
     close.addEventListener("click", () => this.close());
     actions.appendChild(close);
     this.contentEl.appendChild(actions);
+    if (!this.plugin.isProUnlocked?.()) {
+      this.contentEl.appendChild(proHintLine(doc, PRO_HINT_MODAL));
+    }
+  }
+  onClose() {
+    this.contentEl.textContent = "";
+  }
+};
+var ProUpsellModal = class extends import_obsidian.Modal {
+  constructor(app, plugin, reason = "noKey") {
+    super(app);
+    this.plugin = plugin;
+    this.reason = reason;
+  }
+  onOpen() {
+    const doc = this.contentEl.ownerDocument;
+    const copy = PRO_UPSELL[this.reason] ?? PRO_UPSELL.noKey;
+    this.titleEl.textContent = "Product Recall Check Pro";
+    this.contentEl.textContent = "";
+    const lead = doc.createElement("p");
+    lead.className = "prc-pro-lead";
+    lead.textContent = copy.lead;
+    this.contentEl.appendChild(lead);
+    const detail = doc.createElement("p");
+    detail.textContent = copy.detail;
+    this.contentEl.appendChild(detail);
+    const price = doc.createElement("p");
+    price.className = "prc-muted";
+    price.textContent = PRO_PRICE_LINE;
+    this.contentEl.appendChild(price);
+    const actions = doc.createElement("div");
+    actions.className = "prc-actions";
+    const buy = doc.createElement("a");
+    buy.className = "prc-buy-link prc-pro-link prc-pro-buy";
+    buy.setAttribute("href", POLAR_CHECKOUT_URL);
+    buy.setAttribute("target", "_blank");
+    buy.setAttribute("rel", "noopener noreferrer");
+    buy.textContent = PRO_BUY_LABEL;
+    actions.appendChild(buy);
+    const settings = doc.createElement("button");
+    settings.type = "button";
+    settings.textContent = "Open settings";
+    settings.addEventListener("click", () => {
+      this.plugin.openSettings?.();
+      this.close();
+    });
+    actions.appendChild(settings);
+    const close = doc.createElement("button");
+    close.type = "button";
+    close.textContent = "Close";
+    close.addEventListener("click", () => this.close());
+    actions.appendChild(close);
+    this.contentEl.appendChild(actions);
   }
   onClose() {
     this.contentEl.textContent = "";
@@ -2445,6 +2550,11 @@ var RecallResultsView = class extends import_obsidian.ItemView {
   }
   render() {
     renderResultsTo(this.contentEl, this.plugin.lastResults, this.plugin.lastChanges);
+    if (!this.plugin.isProUnlocked?.()) {
+      const hasResults = Array.isArray(this.plugin.lastResults) && this.plugin.lastResults.length > 0;
+      const text = hasResults ? PRO_HINT_SIDEBAR_RESULTS : PRO_HINT_SIDEBAR_EMPTY;
+      this.contentEl.appendChild(proHintLine(this.contentEl.ownerDocument, text));
+    }
   }
 };
 var ProductRecallCheckSettingTab = class extends import_obsidian.PluginSettingTab {
@@ -2480,10 +2590,12 @@ var ProductRecallCheckSettingTab = class extends import_obsidian.PluginSettingTa
       await this.plugin.verifyLicenseKey();
       this.display();
     }));
-    new import_obsidian.Setting(containerEl).setName("Re-check saved notes automatically").setDesc("Off by default, and no request is made until you turn it on. When on, the plugin re-checks notes that were already checked, at most once an hour, and only while Obsidian is open. A new recall stays marked as new in the note until you run the table check yourself. A note that is open in a tab is not changed; you get a message instead.").addToggle((toggle) => toggle.setValue(this.plugin.data.settings.autoRecheck).onChange(async (value) => {
-      this.plugin.data.settings.autoRecheck = value === true;
+    new import_obsidian.Setting(containerEl).setName("Re-check saved notes automatically (Pro)").setDesc("Pro only: needs a Polar license key. Off by default, and no request is made until you turn it on. When on, the plugin re-checks notes that were already checked, at most once an hour, and only while Obsidian is open. A new recall stays marked as new in the note until you run the table check yourself. A note that is open in a tab is not changed; you get a message instead.").addToggle((toggle) => toggle.setValue(this.plugin.data.settings.autoRecheck).onChange(async (value) => {
+      const on = value === true;
+      this.plugin.data.settings.autoRecheck = on;
       await this.plugin.save();
       this.plugin.configureAutoRecheck();
+      if (on && !this.plugin.isProUnlocked()) this.plugin.showProNotice("autoRecheck");
     }));
     heading("Cache");
     new import_obsidian.Setting(containerEl).setName("Cached recall lists").setDesc("Downloaded CPSC and FDA lists are kept on this device, outside the vault (about 2.5 MB): for up to 6 hours on desktop and 24 hours on mobile. Clear them to download fresh lists on the next check.").addButton((button) => button.setButtonText("Clear cache").onClick(() => {
@@ -2606,6 +2718,25 @@ var ProductRecallCheckPlugin = class extends import_obsidian.Plugin {
   licenseState() {
     return licenseState(this.data);
   }
+  isProUnlocked() {
+    const state = this.licenseState();
+    return state === "valid" || state === "grace";
+  }
+  // Opens this plugin's settings tab (Obsidian's settings window).
+  openSettings() {
+    const setting = this.app?.setting;
+    if (!setting || typeof setting.open !== "function") return;
+    setting.open();
+    if (typeof setting.openTabById === "function") setting.openTabById(this.manifest?.id ?? "product-recall-check");
+  }
+  // A static Notice with the bundled buy link (for the Pro toggle turned on without a key).
+  showProNotice(reason = "autoRecheck") {
+    const copy = PRO_UPSELL[reason] ?? PRO_UPSELL.autoRecheck;
+    const notice = new import_obsidian.Notice(`${copy.lead} ${copy.detail} ${PRO_PRICE_LINE}`, 1e4);
+    const link3 = appendBuyLink(notice?.messageEl);
+    if (link3) link3.className = "prc-pro-link prc-notice-link";
+    return notice;
+  }
   licenseSummary() {
     const state = this.licenseState();
     const lic = this.data.license;
@@ -2721,14 +2852,13 @@ var ProductRecallCheckPlugin = class extends import_obsidian.Plugin {
   // Pro: the first product table of the active note.
   async checkTableInActiveNote() {
     if (!(this.data.settings.licenseKey ?? "").trim()) {
-      new import_obsidian.Notice("Product Recall Check Pro is locked. Add your Polar license key in Settings \u2192 Product Recall Check.");
+      new ProUpsellModal(this.app, this, "noKey").open();
       return null;
     }
     const status = await this.verifyLicenseKey();
     const state = this.licenseState();
     if (state === "invalid" || state === "locked") {
-      const why = status === "invalid" ? "the license key was not accepted" : "the license could not be verified";
-      new import_obsidian.Notice(`Product Recall Check Pro is locked: ${why}. See Settings \u2192 Product Recall Check.`, 8e3);
+      new ProUpsellModal(this.app, this, status === "invalid" ? "invalid" : "unknown").open();
       return null;
     }
     const source = this.getActiveNoteSource();

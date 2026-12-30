@@ -242,3 +242,38 @@ a.prc-link:hover {
   font-weight: 600;
   text-decoration: none;
 }
+
+/* Static Pro prompt: one muted line with the bundled buy link. */
+.prc-pro-hint {
+  margin: 10px 0 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.4;
+}
+
+.prc-pro-lead {
+  margin: 0 0 6px;
+  color: var(--text-normal);
+  font-weight: 600;
+}
+
+a.prc-pro-link {
+  color: var(--link-color, var(--text-accent));
+  text-decoration: underline;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+a.prc-pro-link:hover {
+  color: var(--link-color-hover, var(--text-accent-hover));
+}
+
+.prc-actions .prc-pro-buy {
+  padding: 6px 12px;
+  font-size: var(--font-ui-small);
+}
+
+.notice a.prc-notice-link {
+  color: var(--link-color, var(--text-accent));
+  text-decoration: underline;
+}
