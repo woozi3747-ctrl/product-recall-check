@@ -1226,6 +1226,10 @@ var CPSC_CHUNK_DAYS = 180;
 var FDA_PAGE = 1e3;
 var FDA_MAX_SKIP = 25e3;
 var ymd = (ms) => new Date(ms).toISOString().slice(0, 10);
+function isCpscFault(rows) {
+  const given = (v) => !["", "0", "null", "undefined"].includes(String(v).trim());
+  return rows.some((r) => /^\s*error\b.*\brecalls?\b/i.test(r?.Title ?? "")) || rows.length > 0 && rows.every((r) => !given(r?.RecallID) && !given(r?.RecallNumber));
+}
 async function getJson(url, name, { fetchImpl, sleep, timeoutMs }) {
   let problem;
   for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -1238,9 +1242,10 @@ async function getJson(url, name, { fetchImpl, sleep, timeoutMs }) {
         body = JSON.parse(text);
       } catch {
       }
-      if (res.ok && body !== null) return body;
+      const fault = res.ok && Array.isArray(body) && isCpscFault(body);
+      if (res.ok && body !== null && !fault) return body;
       if (res.status === 404 && body?.error?.code === "NOT_FOUND") return { results: [], meta: { results: { total: 0 } } };
-      problem = res.ok ? `${name} sent a page that is not data` : `${name} answered with error ${res.status}`;
+      problem = fault ? "CPSC answered with an error instead of recalls" : res.ok ? `${name} sent a page that is not data` : `${name} answered with error ${res.status}`;
       if (res.status >= 400 && res.status < 500 && ![404, 408, 429].includes(res.status)) break;
     } catch (e) {
       problem = e?.name === "TimeoutError" ? `${name} did not answer in time` : `could not reach ${name}`;
@@ -1838,7 +1843,7 @@ function slimFda(r) {
 function slimBody(address, body) {
   const url = new URL(address);
   if (url.hostname === "www.saferproducts.gov") {
-    if (!Array.isArray(body)) return null;
+    if (!Array.isArray(body) || isCpscFault(body)) return null;
     const [from, to] = ["Start", "End"].map((k) => Date.parse(url.searchParams.get(`RecallDate${k}`)));
     return body.length || (to - from) / 864e5 < NEVER_EMPTY_DAYS2 ? body.map(slimCpsc) : null;
   }
@@ -1859,7 +1864,7 @@ var fetchFrom = (requestUrl2) => async (url, init = {}) => {
   const r = await (stop ? Promise.race([work, stop]) : work);
   return { ok: r.status >= 200 && r.status < 300, status: r.status, text: async () => r.text };
 };
-var FORM = 2;
+var FORM = 3;
 var LOAD_MS = 3e3;
 var SAVE_MS = 500;
 var dayOf = (ms) => new Date(ms).toISOString().slice(0, 10);
